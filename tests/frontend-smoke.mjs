@@ -38,7 +38,7 @@ try {
       return route.abort();
     if (
       f.endsWith(".js") &&
-      /\/(ChatView-|usagePagePreferences-|_chat.settings.appearance-|main-)/.test(
+      /\/(ChatView-|ChatMarkdown-|usagePagePreferences-|_chat.settings.appearance-|main-)/.test(
         f,
       )
     ) {
@@ -61,6 +61,14 @@ try {
         js += "\nwindow.lib={R:Z,DOM:E6,I18n:fu,Registry:rl};";
       if (f.includes("/usagePagePreferences-"))
         js += "\nwindow.limitsProbe={pool:$t,collect:s};";
+      if (f.includes("/ChatMarkdown-")) {
+        // Supply the synthetic host's scope. Keep the real parser, workspace
+        // resolution, chip/anchor and mouse handlers from the installed bundle.
+        assert.ok(js.includes('const localCanOperate=id=>y(id,"orchestration:operate");'));
+        js = js.replace('localCanOperate=id=>y(id,"orchestration:operate")',
+          'localCanOperate=id=>id==="local"');
+        js += "\nwindow.linkProbe={parse:V1,makeChip:x4};";
+      }
       if (f.includes("/ChatView-")) {
         assert.doesNotMatch(js, /LocalAutoPicker|localAuto|localRoute|localSelect\(|data-t3-auto|auto-reasoning/);
         assert.ok(js.includes("modelSelection:Lt,titleSeed:Gn,"));
@@ -201,6 +209,62 @@ try {
   );
   console.log("native preference switch ok");
 
+  const codeToggle = page.getByRole("switch", { name: "用 VS Code 打开代码链接" });
+  assert.ok(await codeToggle.isChecked());
+  await codeToggle.click({ force: true });
+  await page.waitForFunction(() =>
+    localStorage.getItem("t3-plugins:v1:enable:vscodeLinks") === "0");
+
+  async function renderLinks() {
+    await page.evaluate(async () => {
+      await import("/assets/ChatMarkdown-BcFG7Ecq.js");
+      const { R, DOM, I18n, Registry } = window.lib;
+      const { makeChip, parse } = window.linkProbe;
+      const root = "/work", ref = { environmentId: "local", threadId: "test" };
+      const calls = window.linkCalls = [];
+      const record = kind => async value => {
+        calls.push([kind, value]);
+        return { _tag: "Success" };
+      };
+      const chip = makeChip(
+        true, "local", true, true, ["cursor", "vscode"], root, new Map(), "light", ref,
+        true, null, "Open in Cursor", undefined, null, null, false, null, null,
+        null, () => null, record("panel"), record("preferred"), record("editor"),
+        async file => file.basename === "Main.cs" ? "src/Main.cs" : null,
+      );
+      const host = document.createElement("section");
+      host.id = "links";
+      document.body.prepend(host);
+      const link = (href, text) => chip(parse(href, root, root), href, true, undefined, text);
+      DOM.createRoot(host).render(R.createElement(I18n, null, R.createElement(Registry, null,
+        link("/work/图 集/Task.lua:21:4"), link("Main.cs#L9-L15", "Go to source"),
+        link("/work/notes.md", "Read notes"), link("/other/project/index.js", "Other project"))));
+    });
+    await page.locator("#links a").first().waitFor();
+  }
+  await renderLinks();
+  const links = page.locator("#links a");
+  await links.nth(0).click({ force: true });
+  await links.nth(1).click({ force: true });
+  await links.nth(2).click({ force: true });
+  await links.nth(3).click({ force: true });
+  await links.nth(0).click({ force: true, modifiers: ["ControlOrMeta"] });
+  assert.deepEqual(await page.evaluate(() => window.linkCalls.map(([kind, value]) =>
+    kind === "panel" ? [kind, value.basename] : [kind, value])), [
+    ["editor", { environmentId: "local", input: {
+      editor: "vscode", cwd: "/work/图 集/Task.lua", position: { line: 21, column: 4 },
+    }}],
+    ["editor", { environmentId: "local", input: {
+      editor: "vscode", cwd: "/work/src/Main.cs", position: { line: 9, column: undefined },
+    }}],
+    ["panel", "notes.md"],
+    ["editor", { environmentId: "local", input: {
+      editor: "vscode", cwd: "/other/project/index.js", position: { line: undefined, column: undefined },
+    }}],
+    ["preferred", "/work/图 集/Task.lua:21:4"],
+  ]);
+  console.log("VS Code chip, labelled link, workspace lookup and native overrides ok");
+
   await page.evaluate(() => {
     const { d, controls } = window.fixture;
     const { R, I18n, Registry } = window.lib;
@@ -315,6 +379,12 @@ try {
   assert.match(await card.innerText(), /72%/);
   assert.match(await card.innerText(), /重置于 \d+月\d+日 \d{2}:\d{2}/);
   console.log("native weekly card", await card.innerText());
+  await page.reload();
+  await page.waitForFunction(() => !!window.lib);
+  await renderLinks();
+  await links.first().click({ force: true });
+  assert.deepEqual(await page.evaluate(() => window.linkCalls.map(([kind]) => kind)), ["panel"]);
+  console.log("VS Code switch off => native preview");
   await page.addInitScript(() => {
     window.simulateUpgrade = () => {
       window.desktopBridge = {

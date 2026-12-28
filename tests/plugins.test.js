@@ -1,5 +1,6 @@
 import { weeklyLabels } from "../plugins/usage-focus/index.js";
 import { archiveOne } from "../plugins/archive-on-done/index.js";
+import { openCodeOrPreview } from "../plugins/vscode-links/index.js";
 import {
   placeholder,
   hidePanelButtons,
@@ -13,6 +14,58 @@ import { visibility, setInline, mode } from "../plugins/quiet-details/index.js";
 import { allowBoot } from "../plugins/compatibility.js";
 
 const ref = { threadId: "a", environmentId: "local" };
+
+async function clickLink(change) {
+  const calls = [];
+  const options = {
+    file: { basename: "Module.lua", line: 8, column: 2 },
+    environmentId: "local", isLocal: true, canUseShell: true,
+    editors: ["cursor", "vscode"],
+    canOperate: id => id === "local",
+    resolveHostPath: async () => ({ absolutePath: "/project/Module.lua" }),
+    openInEditor: async () => ({ _tag: "Success" }),
+    interrupted: result => result.cancelled,
+    ...change,
+  };
+  await openCodeOrPreview({
+    ...options,
+    resolveHostPath: () => { calls.push("resolve"); return options.resolveHostPath(); },
+    openInEditor: request => { calls.push(request.input.editor); return options.openInEditor(request); },
+    preview: () => calls.push("preview"),
+  });
+  return calls;
+}
+
+test("local source, script and config links open in VS Code without a preferred-editor change", async () => {
+  for (const basename of ["Module.lua", "Main.CS", "test.lua.txt", "my.test.ts", "icon.shader",
+    "Makefile", "build.sh", "app.json", "pyproject.toml"]) {
+    assert.deepEqual(await clickLink({ file: { basename } }), ["resolve", "vscode"], basename);
+  }
+});
+
+test("non-code, remote, unavailable and read-only links keep T3's action", async () => {
+  for (const change of [
+    { isDirectory: true }, { isMedia: true }, { isLocal: false }, { canUseShell: false },
+    { editors: ["cursor"] }, { file: { basename: "readme.md" } },
+    { file: { basename: "fake.js.png" } }, { file: { basename: "design.pdf" } },
+  ]) assert.deepEqual(await clickLink(change), ["preview"]);
+  for (const change of [
+    { canOperate: () => false },
+    { resolveHostPath: async () => { throw Error("offline"); } },
+    ...["//host/path.js", "https://example.com/app.js", "--flag.lua"].map(absolutePath =>
+      ({ resolveHostPath: async () => ({ absolutePath }) })),
+  ]) assert.deepEqual(await clickLink(change), ["resolve", "preview"]);
+});
+
+test("editor failure previews once and cancellation stays cancelled", async () => {
+  for (const openInEditor of [
+    async () => ({ _tag: "Failure" }),
+    async () => { throw Error("uninstalled"); },
+  ]) assert.deepEqual(await clickLink({ openInEditor }), ["resolve", "vscode", "preview"]);
+  assert.deepEqual(await clickLink({
+    openInEditor: async () => ({ _tag: "Failure", cancelled: true }),
+  }), ["resolve", "vscode"]);
+});
 
 test("details modes isolate native visibility, environment and popovers", () => {
   const store = {

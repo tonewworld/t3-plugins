@@ -13,6 +13,7 @@ HASHES = {
     'index.html': 'c047243ae467487f317f0ece29a68db653b15a971bddfbff4054fcdeacb694e1',
     'assets/' + INDEX: 'c4347e72bfb98d923486126ad696a90f92faf6cde95e14d4ba8d1d98efe67753',
     'assets/ChatView-C7QGXF8Z.js': '18134442ae2fe7a85bb198f8ea551ef8c585855c4947f87388fe001a596a278a',
+    'assets/ChatMarkdown-BcFG7Ecq.js': 'b8db81359a4d423979db605cd63ed20a75df789987c67925bfa54a351f4d7eff',
     'assets/PierreEntryIcon-DWjsIoyw.js': '7280dd558f3f53bfb7db113e6c8d9a465fa72607ea9eb56f34453215206a4032',
     'assets/_chat.settings.appearance-BL3k4r88.js': 'e0a3a3dbd3006391f6afb7f89fe47625ca6825d42abad9d7ef1cb92bd8b54a64',
 }
@@ -109,6 +110,15 @@ def transform(name, data):
             '...(localFlags.usage?localWeekly(e,i):{})}')
     elif 'ChatView-' in name:
         text = chat(text)
+    elif 'ChatMarkdown-' in name:
+        # ChatMarkdown.fileLinkChip: only the normal panel action. Keep T3's
+        # workspace lookup (k), local-exec guard (l) and shell command (S).
+        text = ('import {openCodeOrPreview as localOpenCode} from "../plugins/vscode-links/index.js";\n'
+                'const localCanOperate=id=>y(id,"orchestration:operate");\n') + once(
+            text, 'onOpenInPanel:(e,t)=>b(w,e,t),',
+            'onOpenInPanel:(path,dir)=>localOpenCode({file:w,isDirectory:dir,isMedia:N,'
+            'isLocal:n,canUseShell:l,editors:i,environmentId:t,resolveHostPath:k,'
+            'canOperate:localCanOperate,openInEditor:S,interrupted:Pt,preview:()=>b(w,path,dir)}),')
     elif 'PierreEntryIcon-' in name:
         # rightPanelStore.selectThreadPanelOpen, shared by canvas, header and card.
         text = 'import {visibility as localVisibility} from "../plugins/quiet-details/index.js";\n' + once(

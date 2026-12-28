@@ -6,6 +6,7 @@ const entries = [
   ["usage", "精简用量入口", "隐藏拉取请求、议题和年度回顾入口。用量页在原生周额度卡上显示订阅名和重置时间。"],
   ["archive", "搞定即归档", "单个会话点搞定时直接归档，隐藏已搞定分组。批量操作保持原样。"],
   ["panels", "精简会话工具栏", "隐藏会话详情和底部终端按钮，保留终端快捷键。"],
+  ["vscodeLinks", "用 VS Code 打开代码链接", "单击对话中的本机代码链接，在 VS Code 中定位到对应行。无法打开时使用 T3 预览。"],
 ];
 
 const enabled = key => read("enable:" + key) !== "0";
@@ -26,7 +27,7 @@ export function PluginSettings({ react: R, row, toggle }) {
       }),
     })),
     changed && h(row, {
-      title: "设置已保存", description: "保存草稿后重新加载本窗口，应用以上五项改动。",
+      title: "设置已保存", description: "保存草稿后重新加载本窗口，应用更改。",
       control: h("button", {
         className: "rounded-md border px-3 py-1 text-sm hover:bg-accent",
         type: "button", onClick: () => location.reload(),
