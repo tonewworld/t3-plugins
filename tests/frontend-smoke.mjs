@@ -62,22 +62,14 @@ try {
       if (f.includes("/usagePagePreferences-"))
         js += "\nwindow.limitsProbe={pool:$t,collect:s};";
       if (f.includes("/ChatView-")) {
-        // Execute both original adapter expressions, including the late run lookup.
-        const routeExpr = js.match(/localRoute=(.*?),\{images:Rt,/)[1];
-        const selectExpr = js.match(/localSelect=(.*?),Tn=d_/)[1];
-        const finalExpr = js.match(/modelSelection:(V\?localDraft:localSelect\(\)),titleSeed:Gn/)[1];
-        js += `
-          window.trySend=(E,Lt,Ft,ut,{phase:de="ready",mode:st="auto",runs=[],draft:V=false,formatted:un=ut}={})=>{
-            const Nt="codex",xt=null,gn=st,lt="foreground",_n=false,hn=false,at=null,ot=null,
-              t={},Xt=undefined,ht=false,n=null,r=[],W=!V,m="local",h={id:"test",modelSelection:Lt},
-              _l={get:()=>({projection:{runs}})},N_={quietThreadAtom:ref=>ref},
-              localRoute=${routeExpr},localSelect=${selectExpr},localDraft=V?localSelect():null;
-            return ${finalExpr};
-          };`;
+        assert.doesNotMatch(js, /LocalAutoPicker|localAuto|localRoute|localSelect\(|data-t3-auto|auto-reasoning/);
+        assert.ok(js.includes("modelSelection:Lt,titleSeed:Gn,"));
+        assert.ok(js.includes("t.saveEdit({modelSelection:Lt,prompt:Ht,"));
+        assert.ok(js.includes("Lt.options),Jn=null;"));
       }
       if (f.includes("/ChatView-"))
         js +=
-          "\nwindow.chatProbe={R:Z,store:r1,read:n_,toggle:mw,scope:Uu,composer:xq,modelPicker:LocalAutoPicker,drafts:Pa};";
+          "\nwindow.chatProbe={store:r1,read:n_,toggle:mw,scope:Uu,composer:xq};";
       if (f.includes("/_chat.settings.appearance-"))
         js +=
           "\nwindow.appearanceProbe={react:localReact(),row:Xt,select:Qt,trigger:Zt,value:nn,popup:tn,item:$t,settings:LocalDetails,extras:LocalSettings,toggle:Ft};";
@@ -87,6 +79,8 @@ try {
   });
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await page.addInitScript(() => {
+    localStorage.setItem('t3-plugins:v1:auto:["local:test","codex","test"]', "xhigh|default");
+    localStorage.setItem("t3-plugins:v1:keep", "1");
     window.desktopBridge = {
       getUpdateState: async () => {
         delete window.desktopBridge;
@@ -102,7 +96,7 @@ try {
       await import("/assets/ChatView-C7QGXF8Z.js");
       await import("/assets/_chat.settings.appearance-BL3k4r88.js");
       const { R, DOM } = window.lib,
-        { store, read, toggle, scope, modelPicker } = window.chatProbe;
+        { store, read, toggle, scope } = window.chatProbe;
       const r = { threadId: "test", environmentId: "local" },
         key = scope(r);
       const open = () =>
@@ -113,6 +107,7 @@ try {
       toggle(r, "inline", window)();
       vis.push(open());
       const host = document.createElement("section");
+      host.dataset.testComposer = "";
       document.body.prepend(host);
       const d = DOM.createRoot(host);
       const s = {
@@ -122,7 +117,6 @@ try {
       };
       const controls = {
         routeThreadRef: r,
-        localPrompt: "解释一下这段函数",
         selectedModelSelection: s,
         selectedProvider: "codex",
         multipleModelSelections: null,
@@ -145,22 +139,7 @@ try {
           },
         ],
       };
-      const draft = (fn) =>
-        fn({ getComposerDraft: () => ({ prompt: "解释一下这段函数" }) });
-      draft.getState = () => ({
-        setProviderModelOptions: (t, p, o) => (window.restored = o),
-      });
-      d.render(
-        R.createElement(modelPicker, {
-          react: R,
-          picker: R.createElement("span", null, "model"),
-          scope: key,
-          controls,
-          drafts: draft,
-          apply: () => {},
-        }),
-      );
-      window.fixture = { d, key, s, controls, r };
+      window.fixture = { d, controls, r };
       return [
         typeof R.createElement,
         typeof window.appearanceProbe.react.useState,
@@ -171,18 +150,6 @@ try {
     }),
     ["function", "function", "function", "local:test", [false, true, false]],
   );
-  const button = page.getByRole("button", { name: "Auto Reasoning" });
-  await button.click({ force: true });
-  await page.waitForFunction(() =>
-    document.querySelector("[data-t3-auto]")?.textContent.includes("Medium"),
-  );
-  console.log("auto", await button.textContent());
-  await button.click({ force: true });
-  assert.deepEqual(await page.evaluate(() => window.restored), [
-    { id: "serviceTier", value: "default" },
-    { id: "reasoningEffort", value: "xhigh" },
-  ]);
-  console.log("restore OK");
   assert.deepEqual(
     await page.evaluate(async () => {
       const { write } = await import("/plugins/preferences.js");
@@ -235,7 +202,7 @@ try {
   console.log("native preference switch ok");
 
   await page.evaluate(() => {
-    const { d, controls, r } = window.fixture;
+    const { d, controls } = window.fixture;
     const { R, I18n, Registry } = window.lib;
     const full = {
       ...controls,
@@ -261,78 +228,27 @@ try {
       promptUltrathink: {},
       onPromptEdit: () => {},
     };
-    window.renderControls = (props) => d.render(
+    d.render(
       R.createElement(
         I18n,
         null,
         R.createElement(
           Registry,
           null,
-          R.createElement(window.chatProbe.composer, { ...full, ...props }),
+          R.createElement(window.chatProbe.composer, full),
         ),
       ),
     );
-    window.renderControls({});
   });
-  await button.waitFor();
-  console.log("native ComposerControlsBar", await button.textContent());
-  await button.click({ force: true });
-  await page.waitForFunction(
-    () =>
-      document.querySelector("[data-t3-auto]")?.getAttribute("aria-pressed") ===
-      "true",
-  );
-
-  console.log("native Auto activated");
-  for (const [prompt, label, effort, speed] of [
-    ["解释这段代码", "Medium", "medium", "default"],
-    ["修复这里", "High", "high", "default"],
-    ["修复跨天异常", "XHigh", "xhigh", "default"],
-    ["快速帮我看", "Medium + Fast", "medium", "priority"],
-    ["请用 Fast 和 Persistent 模式", "Persistent + Fast", "persistent", "priority"],
-    ["解释一下", "Medium", "medium", "default"],
-  ]) {
-    await page.evaluate((localPrompt) => window.renderControls({ localPrompt }), prompt);
-    await page.waitForFunction((label) =>
-      document.querySelector("[data-t3-auto]")?.textContent === "Auto · " + label, label);
-    const sent = await page.evaluate((prompt) => {
-      const { key, s, controls } = window.fixture;
-      return [true, false].map(draft => {
-        const { options } = window.trySend(key, s, controls.selectedProviderModels,
-          prompt, { draft, formatted: "跨仓库迁移".repeat(500) + prompt });
-        return Object.fromEntries(options.map(({ id, value }) => [id, value]));
-      });
-    }, prompt);
-    for (const actual of sent)
-      assert.deepEqual(actual, { reasoningEffort: effort, serviceTier: speed });
-  }
-  console.log("live Auto previews match new and existing thread sends with quote context");
-  await page.evaluate(() => window.renderControls({ localActive: true, localPrompt: "开启 Persistent" }));
-  await page.waitForFunction(() =>
-    document.querySelector("[data-t3-auto]")?.textContent === "Auto · 沿用本轮");
-  assert.ok(await button.isDisabled());
-  await page.evaluate(() => window.renderControls({
-    localActive: { modelSelection: window.fixture.s }, localPrompt: "用快速模式解释",
-  }));
-  await page.waitForFunction(() =>
-    document.querySelector("[data-t3-auto]")?.textContent === "Auto · 本轮 XHigh");
-  assert.ok(await button.isDisabled());
-  await page.evaluate(() => window.renderControls({ localActive: null, localPrompt: "修复问题" }));
-  await page.waitForFunction(() =>
-    document.querySelector("[data-t3-auto]")?.textContent === "Auto · High");
-  assert.ok(await button.isEnabled());
-  const result = await page.evaluate(() => {
-    window.tryDone();
-    const { key, s, controls } = window.fixture;
-    const send = (args) => window.trySend(key, s, controls.selectedProviderModels,
-      "用 Persistent 和 Fast 模式", args);
-    const running = { ...s, options: [{ id: "reasoningEffort", value: "high" }] };
-    const runs = [{ status: "running", modelSelection: running }];
-    return [window.archived, send({ phase: "running" }) === s,
-      send({ mode: "steer", runs }) === running, send({ runs }) === running];
-  });
-  assert.deepEqual(result, ["synthetic", true, true, true]);
-  console.log("compiled steer, late active run and archive handlers ok");
+  await page.locator("section[data-test-composer] button").first().waitFor();
+  assert.equal(await page.locator("[data-t3-auto]").count(), 0);
+  assert.deepEqual(await page.evaluate(() => [
+    localStorage.getItem('t3-plugins:v1:auto:["local:test","codex","test"]'),
+    localStorage.getItem("t3-plugins:v1:keep"),
+  ]), [null, "1"]);
+  await page.evaluate(() => window.tryDone());
+  await page.waitForFunction(() => window.archived === "synthetic");
+  console.log("native composer without Auto and archive handler ok");
   await page.evaluate(async () => {
     await import("/assets/usagePagePreferences-CMY9CT-f.js");
     await import("/assets/_chat.usage-d6FyXuyL.js");
