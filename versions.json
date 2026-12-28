@@ -1,8 +1,11 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "plugins": {
     "auto-reasoning": "0.1.0",
-    "quiet-details": "0.1.0"
+    "quiet-details": "0.1.0",
+    "compact-chat": "0.1.0",
+    "usage-focus": "0.1.0",
+    "archive-on-done": "0.1.0"
   },
   "t3": {
     "version": "0.1.18",

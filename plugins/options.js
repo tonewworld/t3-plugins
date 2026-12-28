@@ -1,0 +1,36 @@
+import { read, subscribe, write } from "./preferences.js";
+
+const entries = [
+  ["mic", "隐藏语音输入", "关闭聊天输入框的麦克风按钮和听写快捷键。"],
+  ["hint", "简短输入提示", "空白时显示“说些什么”，优先显示模型建议。"],
+  ["usage", "精简用量入口", "隐藏拉取请求、议题和年度回顾入口。用量页优先展示订阅限额。"],
+  ["archive", "搞定即归档", "单个会话点搞定时直接归档，隐藏已搞定分组。批量操作保持原样。"],
+  ["panels", "精简会话工具栏", "隐藏会话详情和底部终端按钮，保留终端快捷键。"],
+];
+
+const enabled = key => read("enable:" + key) !== "0";
+// A single snapshot for all chunks, including routes that load later.
+export const flags = Object.freeze(Object.fromEntries(entries.map(([key]) => [key, enabled(key)])));
+
+export function PluginSettings({ react: R, row, toggle }) {
+  const h = R.createElement;
+  const snapshot = () => entries.map(([key]) => enabled(key) ? "1" : "0").join("");
+  const values = R.useSyncExternalStore(subscribe, snapshot);
+  const changed = entries.some(([key], i) => flags[key] !== (values[i] === "1"));
+  return h(R.Fragment, null,
+    ...entries.map(([key, title, description], i) => h(row, {
+      key, title, description, devicePreference: true,
+      control: h(toggle, {
+        checked: values[i] === "1", "aria-label": title,
+        onCheckedChange: next => write("enable:" + key, next ? null : "0"),
+      }),
+    })),
+    changed && h(row, {
+      title: "设置已保存", description: "保存草稿后重新加载本窗口，应用以上五项改动。",
+      control: h("button", {
+        className: "rounded-md border px-3 py-1 text-sm hover:bg-accent",
+        type: "button", onClick: () => location.reload(),
+      }, "重新加载"),
+    })
+  );
+}

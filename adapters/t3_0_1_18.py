@@ -7,6 +7,9 @@ import hashlib
 
 INDEX = 'index-DUCFexyl.js'
 HASHES = {
+    'assets/main-Bg2NIYRp.js': 'f9b58045e8065aa07fcba2c268cc4eb01753d83966ea3e7f2826f37d2ebe2993',
+    'assets/_chat.usage-d6FyXuyL.js': '412f273c0e1376e2ea838c6a7f8784b5783c84d90d4e3af298ef3bfea8451386',
+    'assets/usagePagePreferences-CMY9CT-f.js': '36ff666b03d45070df511a9c345041157d90006404c69d552da52acc4108d392',
     'index.html': 'c047243ae467487f317f0ece29a68db653b15a971bddfbff4054fcdeacb694e1',
     'assets/' + INDEX: 'c4347e72bfb98d923486126ad696a90f92faf6cde95e14d4ba8d1d98efe67753',
     'assets/ChatView-C7QGXF8Z.js': '18134442ae2fe7a85bb198f8ea551ef8c585855c4947f87388fe001a596a278a',
@@ -26,8 +29,14 @@ def chat(text):
     imports = """
 import { AutoPicker as LocalAutoPicker } from "../plugins/auto-reasoning/index.js";
 import * as localAuto from "../plugins/auto-reasoning/router.js";
+import * as localChat from "../plugins/compact-chat/index.js";
 import * as localQuiet from "../plugins/quiet-details/index.js";
 """
+    # Keep the model's offeredPromptSuggestion (Ru) and its Tab acceptance handler.
+    text = once(text, 'Ru??r(z3),t[1318]', 'Ru??localChat.placeholder(r(z3)),t[1318]')
+    text = once(text, 'tl=Y(el),nl=!o||F!==null', 'tl=Y(el),nl=localChat.hideMicrophone||!o||F!==null')
+    text = once(text, 'Jl=dl.available||Bl||dl.busyElsewhere,',
+                'Jl=!localChat.hideMicrophone&&(dl.available||Bl||dl.busyElsewhere),')
     # ChatComposer -> ComposerControlsBar. S is the stable prompt history reader.
     text = once(text, '(Cd=(0,$.jsx)(xq,{environmentId:a,workspaceCwd:ge,',
                 '(Cd=(0,$.jsx)(xq,{localHistory:S,environmentId:a,workspaceCwd:ge,')
@@ -60,9 +69,11 @@ import * as localQuiet from "../plugins/quiet-details/index.js";
     # ChatView. Remove both header placements, the layout input and the details host.
     text = once(text, 'Pf=m?null:Ji,Ff;', 'localHidden=localQuiet.useHidden(Z,r1),Pf=m||localHidden?null:Ji,Ff;')
     text = once(text, 'u0=!Ja,d0;', 'u0=!Ja&&!localHidden,d0;')
-    text = once(text, 'let h0=p0,g0=!ya,', 'let h0=localHidden?null:p0,g0=!ya,')
+    text = once(text, 'let h0=p0,g0=!ya,', 'let h0=localHidden||localChat.hidePanelButtons?null:p0,g0=!ya,')
     text = once(text, '(0,$.jsx)(KL,{anchor:Gn,handle:Ya,',
                 '(0,$.jsx)(localQuiet.DetailsHost,{host:KL,react:Z,anchor:Gn,handle:Ya,')
+    text = once(text, 'showThreadPanelControl:u0}', 'showThreadPanelControl:u0&&!localChat.hidePanelButtons,'
+                'showTerminalControl:!localChat.hidePanelButtons}')
     # useRightPanelActions and the popover -> inline transfer in ThreadDetailsCard.
     text = once(text, 'function mw(e,t,n){return()=>{if(!e)return;',
                 'function mw(e,t,n){return()=>{if(!e||localQuiet.mode()===`hidden`)return;')
@@ -74,6 +85,40 @@ import * as localQuiet from "../plugins/quiet-details/index.js";
     return imports + text
 
 
+FLAGS = 'import {flags as localFlags} from "../plugins/options.js";\n'
+
+
+def sidebar(text):
+    # SidebarChrome. Keep Settings, Undo, pressure warnings, and the update pill.
+    text = once(text, 'u&&!f.includes(`pullRequests`)?', '!localFlags.usage&&u&&!f.includes(`pullRequests`)?')
+    text = once(text, 'd&&!f.includes(`issues`)?', '!localFlags.usage&&d&&!f.includes(`issues`)?')
+    text = once(text, 'f.includes(`usage`)?null:', '!localFlags.usage&&f.includes(`usage`)?null:')
+    text = once(text, 'onClick:S}),(0,Q.jsx)(hX,{icon:', 'onClick:S}),localFlags.usage?null:(0,Q.jsx)(hX,{icon:')
+
+    # Sidebar.useThreadList. Strip only the rendered shelf. Preserve the search index.
+    text = once(text, 'R={scopes:L,expanded:_,visibleCount:A}',
+                'R={scopes:L,expanded:!localFlags.archive&&_,visibleCount:A}')
+    text = once(text, 'settledThreads:I,workingShelfExpanded:x,',
+                'settledThreads:localFlags.archive?[]:I,workingShelfExpanded:x,')
+    text = once(text, 'unloadedSettledCount:z.unloadedCount(j.visibleThreads)',
+                'unloadedSettledCount:localFlags.archive?0:z.unloadedCount(j.visibleThreads)')
+    for kind in ('settled-header', 'settled-placeholder'):
+        old = 'case`' + kind + '`:a.push('
+        text = once(text, old, 'case`' + kind + '`:if(localFlags.archive)break;a.push(')
+
+    # Sidebar.attemptSettle, also registered as settleAndAdvance. D is the native
+    # confirmation setting, W = useThreadActions().archiveThread. Leave batch actions alone.
+    text = once(text, 'let t=Kf(e);if(vt.current.has(t))return;vt.current.add(t);let a=ha(t,n.coSettlingKeys);',
+                'let t=Kf(e);if(localFlags.archive&&!n.coSettlingKeys){'
+                'const fail=description=>J.add(z_({type:"error",title:"归档未完成",description}));'
+                'await localArchive({target:e,key:t,pending:vt.current,archive:W,'
+                'confirm:D?()=>Di()?.dialogs.confirm("归档会话「"+(um(e)?.title??"当前会话")+"」？"):null,'
+                'failed:result=>{if(!vc(result))fail(Id(jf(result),i)??"请稍后重试")}})'
+                '.catch(err=>fail(Id(err,i)??"请稍后重试"));return}'
+                'if(vt.current.has(t))return;vt.current.add(t);let a=ha(t,n.coSettlingKeys);')
+    return FLAGS + 'import {archiveOne as localArchive} from "../plugins/archive-on-done/index.js";\n' + text
+
+
 def transform(name, data):
     if name not in HASHES:
         return data
@@ -82,6 +127,17 @@ def transform(name, data):
     text = data.decode()
     if name == 'index.html':
         text = once(text, 'src="/assets/' + INDEX + '"', 'src="/plugins/start.js"')
+    elif 'assets/main-' in name:
+        text = sidebar(text)
+    elif '_chat.usage-' in name:
+        # Start on Limits. Switching to tokens/cost still uses the native tab state.
+        text = FLAGS + once(text, '[t,n]=(0,Q.useState)(Le),i=r(F),',
+                            '[t,n]=(0,Q.useState)(()=>localFlags.usage?{...Le(),metric:"limits"}:Le()),i=r(F),')
+    elif 'usagePagePreferences-' in name:
+        # UsageLimitsPooled. Reuse the same filtered accounts as the official charts.
+        text = FLAGS + 'import {WeeklyAllowance as LocalWeekly} from "../plugins/usage-focus/index.js";\n' + once(
+            text, 'className:f,children:[p,m,h,g,_,v]',
+            'className:f,children:[localFlags.usage?(0,$.jsx)(LocalWeekly,{react:Q,accounts:s(n),now:r}):null,p,m,h,g,_,v]')
     elif 'ChatView-' in name:
         text = chat(text)
     elif 'ownerWindow-' in name:
@@ -97,8 +153,9 @@ def transform(name, data):
             'function Jie(e,t,n){let r=qie(e,t);return localVisibility(t,n,n===`inline`?r.inlineOpen:r.popoverOpen)}')
     elif 'appearance-' in name:
         # AppearanceSettingsPanel. Use native SettingsRow and Select components.
+        text = 'import {PluginSettings as LocalSettings} from "../plugins/options.js";\n' + text
         text = 'import {DetailsSettings as LocalDetails} from "../plugins/quiet-details/index.js";\nconst localReact=()=>Z;\n' + once(
             text, 'children:[ae,me,xe,Ve,ot,st,ct,Et,Rt,',
             'children:[ae,me,xe,Ve,ot,st,(0,$.jsx)(LocalDetails,{react:localReact(),row:Xt,'
-            'select:Qt,trigger:Zt,value:nn,popup:tn,item:$t}),ct,Et,Rt,')
+            'select:Qt,trigger:Zt,value:nn,popup:tn,item:$t}),(0,$.jsx)(LocalSettings,{react:localReact(),row:Xt,toggle:Ft}),ct,Et,Rt,')
     return text.encode()
