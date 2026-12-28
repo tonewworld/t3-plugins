@@ -1,4 +1,5 @@
 import { read, write } from "../preferences.js";
+import { modeRequest } from "./modes.js";
 
 const levels = ["medium", "high", "xhigh"];
 const effortId = "reasoningEffort";
@@ -38,20 +39,44 @@ export function manual(scope, selection) {
 export function capability(provider, models, selection, reported) {
   if (provider !== "codex") return null;
   const model = models?.find(x => x.slug === selection.model);
-  const desc = model?.capabilities?.optionDescriptors?.find(x => x.id === effortId && x.type === "select");
+  const find = id => model?.capabilities?.optionDescriptors?.find(x => x.id === id && x.type === "select");
+  const desc = find(effortId);
   if (!desc?.options?.length) return null;
   const all = desc.options.map(x => x.id);
   const supported = levels.filter(x => all.includes(x));
-  const current = value => value?.options?.find(x => x.id === effortId)?.value;
   const same = reported?.instanceId === selection.instanceId && reported?.model === selection.model;
-  const baseline = current(selection) ?? (same ? current(reported) : undefined)
-    ?? desc.currentValue ?? desc.options.find(x => x.isDefault)?.id;
-  return supported.length >= 2 ? { all, supported, baseline } : null;
+  const current = descriptor => selection.options?.find(x => x.id === descriptor.id)?.value
+    ?? (same ? reported.options?.find(x => x.id === descriptor.id)?.value : undefined)
+    ?? descriptor.currentValue ?? descriptor.options.find(x => x.isDefault)?.id;
+  const speed = find("serviceTier");
+  const tiers = speed?.options?.map(x => x.id) ?? [];
+  const fast = speed?.options?.find(x => x.id === "priority" || x.id === "fast" || x.label === "Fast")?.id;
+  const selected = tiers.length ? current(speed) : undefined;
+  const tier = tiers.includes(selected) ? selected : ["priority", "fast"].includes(selected) && fast
+    ? fast : tiers.find(id => id === "default");
+  return supported.length >= 2 ? { all, supported, baseline: current(desc), tiers, fast, tier } : null;
 }
 
-export function withEffort(selection, value) {
-  const options = (selection.options ?? []).filter(x => x.id !== effortId);
-  return { ...selection, options: [...options, { id: effortId, value }] };
+// v0.1 stored just the original effort. Save speed too, since T3 remembers
+// the last turn's service tier and omitting it can leave Fast on.
+export function baselineFor(caps, saved) {
+  const [effort, tier] = (saved ?? "").split("|");
+  return {
+    effort: caps.all.includes(effort) ? effort : caps.baseline,
+    tier: caps.tiers.includes(tier) ? tier : caps.tier,
+  };
+}
+
+export function saveBaseline(key, { effort, tier }) {
+  write(key, tier ? effort + "|" + tier : effort);
+}
+
+export function withOptions(selection, effort, tier) {
+  const options = (selection.options ?? []).filter(x => x.id !== effortId &&
+    (!tier || (x.id !== "serviceTier" && x.id !== "fastMode")));
+  if (tier) options.push({ id: "serviceTier", value: tier });
+  options.push({ id: effortId, value: effort });
+  return { ...selection, options };
 }
 
 // Only while the controls are mounted. Read up to three prior user prompts for a follow-up.
@@ -69,26 +94,81 @@ export function keyboardPick(target, selection) {
   }
 }
 
-export function estimate(scope, text, caps) {
-  if (!caps || special(text)) return null;
-  let recent = [];
-  if (text.trim().length <= 72 && follow.test(text.trim())) {
-    try {
-      recent = mounted.get(scope)?.history?.().entries.slice(-3).map(x => x.prompt) ?? [];
-    } catch { /* History may be unavailable during navigation. */ }
-  }
-  const [index, reason] = classify(text, recent);
-  // On a tie prefer the higher of the available levels.
-  const value = levels.slice(index).concat(levels.slice(0, index).reverse())
-    .find(x => caps.supported.includes(x));
-  return value ? { value, reason } : null;
+// A T3 quote URL can be much longer than either message. The comment is
+// the user's instruction. The quoted answer and attachment IDs are context.
+function userText(prompt) {
+  return prompt
+    .replace(/\[Assistant quote\]\(t3-citation:\/\/v1\/[^\s)?]+\?([^\s)]*)\)/g,
+      (_, query) => new URLSearchParams(query).get("comment") ?? "")
+    .replace(/!?\[[^\[\]\n]{0,512}\]\(t3-context:\/\/v1\/[^\s)]+\)/g, " ")
+    .trim();
 }
 
-export function route({ scope, selection, text, provider, models, ordinary }) {
+export function estimate(scope, prompt, caps, baselineTier = caps?.tier) {
+  if (!caps) return null;
+  const text = userText(prompt);
+  if (special(text)) return null;
+  let recent = [];
+  if (text.length <= 72 && follow.test(text)) {
+    try {
+      recent = mounted.get(scope)?.history?.().entries.slice(-3).map(x => userText(x.prompt)) ?? [];
+    } catch { /* History may be unavailable during navigation. */ }
+  }
+  const request = modeRequest(text);
+  const [index, reason] = classify(text, recent);
+  const persistent = request.persistent && caps.all?.includes("persistent");
+  // On a tie prefer the higher of the available levels.
+  const value = persistent ? "persistent" : levels.slice(index).concat(levels.slice(0, index).reverse())
+    .find(x => caps.supported.includes(x));
+  const standard = caps.tiers?.includes("default") ? "default" : undefined;
+  const tier = request.fast === true ? caps.fast ?? baselineTier
+    : request.fast === false ? standard ?? baselineTier : baselineTier;
+  const notes = [persistent ? "本条明确要求 Persistent" : reason];
+  if (request.persistent && !persistent) notes.push("当前模型不支持 Persistent");
+  if (request.fast && !caps.fast) notes.push("当前连接不支持 Fast");
+  const speed = tier && tier === caps.fast ? "Fast" : tier === "ultrafast" ? "Ultrafast" : null;
+  return value ? { value, tier, speed, reason: notes.join(" · ") } : null;
+}
+
+// Match T3's dispatch policy, including the time before the provider is ready.
+const live = run => ["preparing", "starting", "running", "waiting"].includes(run?.status);
+export function activeRun(phase, thread, runs) {
+  const run = runs?.findLast(live);
+  if (run) return run;
+  if (live(thread?.latestRun)) return thread.latestRun;
+  if (phase === "running" || phase === "connecting" || thread?.runtime?.activeRunId != null) {
+    return thread ?? { status: phase };
+  }
+  return null;
+}
+
+export function route({ scope, selection, text, provider, models, ordinary,
+  dispatchMode = "auto", phase, thread, getProjection }) {
   try {
-    if (!ordinary || !read(setting(scope, selection))) return selection;
-    const decision = estimate(scope, text, capability(provider, models, selection));
-    return decision ? withEffort(selection, decision.value) : selection;
+    const key = setting(scope, selection);
+    const saved = read(key);
+    if (!saved || provider !== "codex" || !["steer", "auto"].includes(dispatchMode)) return selection;
+
+    // T3 can resolve "auto" to steer when a run starts during an upload.
+    // A stale composer selection can itself change the turn, even without
+    // calling estimate(). Reuse the run verbatim. Undefined lets T3 inherit.
+    let projection;
+    try { projection = getProjection?.(); } catch { /* Shell may still be available. */ }
+    const run = activeRun(phase, thread, projection?.runs);
+    if (dispatchMode === "steer" || run) {
+      const current = run?.modelSelection ?? projection?.thread?.modelSelection ?? thread?.modelSelection;
+      // Never put the draft's settings on another model during a handoff.
+      if (current?.instanceId !== selection.instanceId || current?.model !== selection.model) return undefined;
+      return current;
+    }
+    if (!ordinary) return selection;
+    const caps = capability(provider, models, selection);
+    if (!caps) return selection;
+    const baseline = baselineFor(caps, saved);
+    const decision = estimate(scope, text, caps, baseline.tier);
+    if (!decision) return selection;
+    if (baseline.tier && !saved.includes("|")) saveBaseline(key, baseline);
+    return withOptions(selection, decision.value, decision.tier);
   } catch {
     return selection;
   }

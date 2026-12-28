@@ -37,9 +37,16 @@ import * as localQuiet from "../plugins/quiet-details/index.js";
     text = once(text, 'tl=Y(el),nl=!o||F!==null', 'tl=Y(el),nl=localChat.hideMicrophone||!o||F!==null')
     text = once(text, 'Jl=dl.available||Bl||dl.busyElsewhere,',
                 'Jl=!localChat.hideMicrophone&&(dl.available||Bl||dl.busyElsewhere),')
-    # ChatComposer -> ComposerControlsBar. S is the stable prompt history reader.
+    # Subscribe to the same draft as the editor (pn), including draft/thread
+    # transitions. Give the compiler cache dependencies for all three new props.
+    text = once(text, 'var Vq=(0,Z.memo)(function(e){let t=(0,Q.c)(1500)',
+                'var Vq=(0,Z.memo)(function(e){let t=(0,Q.c)(1503)')
+    text = once(text, 'Sd=f===`draft`&&g,Cd;t[687]!==G',
+                'Sd=f===`draft`&&g,localActive=localAuto.activeRun(E,b,x),Cd;'
+                't[1500]!==pn||t[1501]!==localActive||t[1502]!==S||t[687]!==G')
     text = once(text, '(Cd=(0,$.jsx)(xq,{environmentId:a,workspaceCwd:ge,',
-                '(Cd=(0,$.jsx)(xq,{localHistory:S,environmentId:a,workspaceCwd:ge,')
+                '(Cd=(0,$.jsx)(xq,{localHistory:S,localPrompt:pn,localActive,environmentId:a,workspaceCwd:ge,')
+    text = once(text, 't[732]=me,t[733]=Cd', 't[1500]=pn,t[1501]=localActive,t[1502]=S,t[732]=me,t[733]=Cd')
     # Count the button when T3 collapses secondary controls in narrow composers.
     text = once(text, 's=a>0?a+t:0,c=Array.from(e.querySelectorAll(`[data-resting-block]`))',
                 'localButton=e.querySelector(`[data-t3-auto]`),'
@@ -55,16 +62,22 @@ import * as localQuiet from "../plugins/quiet-details/index.js";
     text = once(text, 't&&(Pa.getState().setProviderModelOptions(P,g,t.modelOptions,',
                 't&&(localAuto.keyboardPick(P,{instanceId:oe,model:m}),'
                 'Pa.getState().setProviderModelOptions(P,g,t.modelOptions,')
-    # useComposerSend. Decide once before the editor is cleared. Reuse the result
-    # for both bootstrap and the normal startThreadTurn command. E = routeThreadKey.
+    # useComposerSend. Classify the editor snapshot (ut), never the formatted
+    # message with quoted context. Re-read the live run at the actual dispatch.
+    text = once(text, 'selectedModelSelection:Lt}=pt,{images:Rt,',
+                'selectedModelSelection:Lt}=pt,localRoute=(dispatchMode,ordinary)=>localAuto.route({'
+                'scope:E,selection:Lt,provider:Nt,models:Ft,text:ut,phase:de,thread:h,dispatchMode,ordinary,'
+                'getProjection:()=>W?_l.get(N_.quietThreadAtom(Hr(m,h.id)))?.projection:null}),{images:Rt,')
+    text = once(text, 't.saveEdit({modelSelection:Lt,prompt:Ht,',
+                't.saveEdit({modelSelection:st===`steer`&&lt===`alternate`?localRoute(st,false):Lt,prompt:Ht,')
     text = once(text, 'Cn=new Date().toISOString(),Tn=d_({provider:Nt,',
-                'Cn=new Date().toISOString(),localSelection=localAuto.route({'
-                'scope:E,selection:Lt,provider:Nt,models:Ft,text:un,'
-                'ordinary:xt===null&&de!==`running`&&st===`auto`&&lt===`foreground`'
-                '&&!_n&&!hn&&!at&&!ot&&!t.isEditing&&Xt===void 0&&!ht&&!n&&!r.length}),'
-                'Tn=d_({provider:Nt,')
-    text = once(text, 'Lt.options),Jn=null;', 'localSelection.options),Jn=null;')
-    text = once(text, 'modelSelection:Lt,titleSeed:Gn,', 'modelSelection:localSelection,titleSeed:Gn,')
+                'Cn=new Date().toISOString(),localSelect=()=>localRoute(gn,'
+                'xt===null&&st===`auto`&&lt!==`background`&&!_n&&!hn&&!at&&!ot'
+                '&&!t.isEditing&&Xt===void 0&&!ht&&!n&&!r.length),Tn=d_({provider:Nt,')
+    text = once(text, 'let Gn=zg(Qt,l),qn=Bu(Lt.instanceId,',
+                'let Gn=zg(Qt,l),localDraft=V?localSelect():null,qn=Bu(Lt.instanceId,')
+    text = once(text, 'Lt.options),Jn=null;', '(localDraft??Lt).options),Jn=null;')
+    text = once(text, 'modelSelection:Lt,titleSeed:Gn,', 'modelSelection:V?localDraft:localSelect(),titleSeed:Gn,')
 
     # ChatView. Remove both header placements, the layout input and the details host.
     text = once(text, 'Pf=m?null:Ji,Ff;', 'localHidden=localQuiet.useHidden(Z,r1),Pf=m||localHidden?null:Ji,Ff;')
@@ -134,18 +147,19 @@ def transform(name, data):
         text = FLAGS + once(text, '[t,n]=(0,Q.useState)(Le),i=r(F),',
                             '[t,n]=(0,Q.useState)(()=>localFlags.usage?{...Le(),metric:"limits"}:Le()),i=r(F),')
     elif 'usagePagePreferences-' in name:
-        # UsageLimitsPooled. Reuse the same filtered accounts as the official charts.
-        text = FLAGS + 'import {WeeklyAllowance as LocalWeekly} from "../plugins/usage-focus/index.js";\n' + once(
-            text, 'className:f,children:[p,m,h,g,_,v]',
-            'className:f,children:[localFlags.usage?(0,$.jsx)(LocalWeekly,{react:Q,accounts:s(n),now:r}):null,p,m,h,g,_,v]')
+        # UsageLimitsPooled -> Kt: reuse the native card's title and description slots.
+        text = FLAGS + 'import {weeklyLabels as localWeekly} from "../plugins/usage-focus/index.js";\n' + once(
+            text, 'pool:e,color:s,now:i,label:t?.label,description:t?.description}',
+            'pool:e,color:s,now:i,label:t?.label,description:t?.description,'
+            '...(localFlags.usage?localWeekly(e,i):{})}')
     elif 'ChatView-' in name:
         text = chat(text)
     elif 'ownerWindow-' in name:
-        # TraitsPicker.useTraitsSelection. Only explicit effort picks opt out.
+        # TraitsPicker.useTraitsSelection. Explicit effort and speed picks opt out.
         text = once(text, 'w=t8n(x,s,y),t[38]', 'w=t8n(x,s,y,c.localEffortPick),t[38]')
         text = once(text, 'function t8n(e,t,n){return(r,i)=>{let a=ahn(e,r,``,i);a&&(',
                     'function t8n(e,t,n,pick){return(r,i)=>{let a=ahn(e,r,``,i);a&&('
-                    'r.id===`reasoningEffort`&&pick?.(),')
+                    '(r.id===`reasoningEffort`||r.id===`serviceTier`)&&pick?.(),')
     elif 'PierreEntryIcon-' in name:
         # rightPanelStore.selectThreadPanelOpen, shared by canvas, header and card.
         text = 'import {visibility as localVisibility} from "../plugins/quiet-details/index.js";\n' + once(

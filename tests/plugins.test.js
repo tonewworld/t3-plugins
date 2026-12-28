@@ -1,4 +1,4 @@
-import { weeklyRows } from "../plugins/usage-focus/index.js";
+import { weeklyLabels } from "../plugins/usage-focus/index.js";
 import { archiveOne } from "../plugins/archive-on-done/index.js";
 import {
   placeholder,
@@ -199,40 +199,29 @@ test("compact chat only changes the fallback, leaving provider suggestions intac
   assert.equal(hidePanelButtons && hideMicrophone, true);
 });
 
-test("weekly quota never substitutes a session, model-specific limit, or a different provider", () => {
-  const window = {
-    kind: "weekly",
-    usedPercent: 28,
-    resetsAt: "2030-04-01T00:00:00Z",
+test("native Codex weekly pool gets the plan and a local reset time only", () => {
+  const now = new Date(2030, 0, 1).getTime();
+  const reset = new Date(2030, 0, 4, 10, 8).toISOString();
+  const member = {
+    account: { driver: "codex", plan: "ChatGPT Pro 100 Subscription" },
+    window: { kind: "weekly", resetsAt: reset },
   };
-  const now = Date.parse("2030-03-30");
-  const account = {
-    driver: "codex",
-    plan: "Plus",
-    limits: { windows: [{ kind: "session", usedPercent: 1 }, window] },
-  };
-  const other = { ...account, driver: "claude" };
-  assert.deepEqual(weeklyRows([other, account], now), [
-    { plan: "Plus", left: 72, reset: Date.parse(window.resetsAt) },
-  ]);
-  assert.equal(
-    weeklyRows([account], Date.parse(window.resetsAt))[0].left,
-    null,
-  );
-  for (const invalid of [
-    { model: "model" },
-    { kind: "monthly" },
-    { usedPercent: NaN },
-  ]) {
-    assert.deepEqual(
-      weeklyRows(
-        [{ ...account, limits: { windows: [{ ...window, ...invalid }] } }],
-        now,
-      ),
-      [],
-    );
-  }
-  assert.deepEqual(weeklyRows([], now), []);
+  const pool = { kind: "weekly", members: [member], remainingPercent: 96 };
+  assert.deepEqual(weeklyLabels(pool, now), {
+    label: member.account.plan,
+    description: "重置于 1月4日 10:08",
+  });
+  assert.deepEqual(weeklyLabels(pool, Date.parse(reset)), { label: member.account.plan });
+  const second = { account: { driver: "codex", plan: "Plus" }, window: {} };
+  assert.deepEqual(weeklyLabels({ ...pool, members: [member, second] }, now), {
+    label: member.account.plan + " / Plus",
+    description: "最近一次重置于 1月4日 10:08",
+  });
+  for (const change of [
+    { kind: "session" }, { kind: "monthly" }, { members: [] },
+    { members: [{ ...member, account: { driver: "claude" } }] },
+    { members: [{ ...member, window: { ...member.window, model: "other" } }] },
+  ]) assert.deepEqual(weeklyLabels({ ...pool, ...change }, now), {});
 });
 
 test("archive honors confirmation, ignores double clicks, releases failures for retry", async () => {

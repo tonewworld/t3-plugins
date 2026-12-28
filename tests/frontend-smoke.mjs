@@ -62,13 +62,18 @@ try {
       if (f.includes("/usagePagePreferences-"))
         js += "\nwindow.limitsProbe={pool:$t,collect:s};";
       if (f.includes("/ChatView-")) {
-        const expr = js.match(
-          /localSelection=(localAuto\.route\(\{.*?\}\)),Tn=d_/,
-        )[1];
-        js +=
-          '\nwindow.trySend=(E,Lt,Ft,un,de="ready")=>{const Nt="codex",xt=null,st="auto",lt="foreground",_n=false,hn=false,at=null,ot=null,t={},Xt=undefined,ht=false,n=null,r=[];return ' +
-          expr +
-          "};";
+        // Execute both original adapter expressions, including the late run lookup.
+        const routeExpr = js.match(/localRoute=(.*?),\{images:Rt,/)[1];
+        const selectExpr = js.match(/localSelect=(.*?),Tn=d_/)[1];
+        const finalExpr = js.match(/modelSelection:(V\?localDraft:localSelect\(\)),titleSeed:Gn/)[1];
+        js += `
+          window.trySend=(E,Lt,Ft,ut,{phase:de="ready",mode:st="auto",runs=[],draft:V=false,formatted:un=ut}={})=>{
+            const Nt="codex",xt=null,gn=st,lt="foreground",_n=false,hn=false,at=null,ot=null,
+              t={},Xt=undefined,ht=false,n=null,r=[],W=!V,m="local",h={id:"test",modelSelection:Lt},
+              _l={get:()=>({projection:{runs}})},N_={quietThreadAtom:ref=>ref},
+              localRoute=${routeExpr},localSelect=${selectExpr},localDraft=V?localSelect():null;
+            return ${finalExpr};
+          };`;
       }
       if (f.includes("/ChatView-"))
         js +=
@@ -117,6 +122,7 @@ try {
       };
       const controls = {
         routeThreadRef: r,
+        localPrompt: "解释一下这段函数",
         selectedModelSelection: s,
         selectedProvider: "codex",
         multipleModelSelections: null,
@@ -128,7 +134,11 @@ try {
                 {
                   id: "reasoningEffort",
                   type: "select",
-                  options: ["medium", "high", "xhigh"].map((id) => ({ id })),
+                  options: ["medium", "high", "xhigh", "persistent"].map((id) => ({ id })),
+                },
+                {
+                  id: "serviceTier", type: "select", currentValue: "default",
+                  options: [{ id: "default", label: "Standard" }, { id: "priority", label: "Fast" }],
                 },
               ],
             },
@@ -168,7 +178,10 @@ try {
   );
   console.log("auto", await button.textContent());
   await button.click({ force: true });
-  assert.equal(await page.evaluate(() => window.restored[0].value), "xhigh");
+  assert.deepEqual(await page.evaluate(() => window.restored), [
+    { id: "serviceTier", value: "default" },
+    { id: "reasoningEffort", value: "xhigh" },
+  ]);
   console.log("restore OK");
   assert.deepEqual(
     await page.evaluate(async () => {
@@ -248,17 +261,18 @@ try {
       promptUltrathink: {},
       onPromptEdit: () => {},
     };
-    d.render(
+    window.renderControls = (props) => d.render(
       R.createElement(
         I18n,
         null,
         R.createElement(
           Registry,
           null,
-          R.createElement(window.chatProbe.composer, full),
+          R.createElement(window.chatProbe.composer, { ...full, ...props }),
         ),
       ),
     );
+    window.renderControls({});
   });
   await button.waitFor();
   console.log("native ComposerControlsBar", await button.textContent());
@@ -270,21 +284,55 @@ try {
   );
 
   console.log("native Auto activated");
+  for (const [prompt, label, effort, speed] of [
+    ["解释这段代码", "Medium", "medium", "default"],
+    ["修复这里", "High", "high", "default"],
+    ["修复跨天异常", "XHigh", "xhigh", "default"],
+    ["快速帮我看", "Medium + Fast", "medium", "priority"],
+    ["请用 Fast 和 Persistent 模式", "Persistent + Fast", "persistent", "priority"],
+    ["解释一下", "Medium", "medium", "default"],
+  ]) {
+    await page.evaluate((localPrompt) => window.renderControls({ localPrompt }), prompt);
+    await page.waitForFunction((label) =>
+      document.querySelector("[data-t3-auto]")?.textContent === "Auto · " + label, label);
+    const sent = await page.evaluate((prompt) => {
+      const { key, s, controls } = window.fixture;
+      return [true, false].map(draft => {
+        const { options } = window.trySend(key, s, controls.selectedProviderModels,
+          prompt, { draft, formatted: "跨仓库迁移".repeat(500) + prompt });
+        return Object.fromEntries(options.map(({ id, value }) => [id, value]));
+      });
+    }, prompt);
+    for (const actual of sent)
+      assert.deepEqual(actual, { reasoningEffort: effort, serviceTier: speed });
+  }
+  console.log("live Auto previews match new and existing thread sends with quote context");
+  await page.evaluate(() => window.renderControls({ localActive: true, localPrompt: "开启 Persistent" }));
+  await page.waitForFunction(() =>
+    document.querySelector("[data-t3-auto]")?.textContent === "Auto · 沿用本轮");
+  assert.ok(await button.isDisabled());
+  await page.evaluate(() => window.renderControls({
+    localActive: { modelSelection: window.fixture.s }, localPrompt: "用快速模式解释",
+  }));
+  await page.waitForFunction(() =>
+    document.querySelector("[data-t3-auto]")?.textContent === "Auto · 本轮 XHigh");
+  assert.ok(await button.isDisabled());
+  await page.evaluate(() => window.renderControls({ localActive: null, localPrompt: "修复问题" }));
+  await page.waitForFunction(() =>
+    document.querySelector("[data-t3-auto]")?.textContent === "Auto · High");
+  assert.ok(await button.isEnabled());
   const result = await page.evaluate(() => {
     window.tryDone();
     const { key, s, controls } = window.fixture;
-    const send = (phase) =>
-      window.trySend(
-        key,
-        s,
-        controls.selectedProviderModels,
-        "解释这段代码",
-        phase,
-      ).options[0].value;
-    return [window.archived, send("ready"), send("running")];
+    const send = (args) => window.trySend(key, s, controls.selectedProviderModels,
+      "用 Persistent 和 Fast 模式", args);
+    const running = { ...s, options: [{ id: "reasoningEffort", value: "high" }] };
+    const runs = [{ status: "running", modelSelection: running }];
+    return [window.archived, send({ phase: "running" }) === s,
+      send({ mode: "steer", runs }) === running, send({ runs }) === running];
   });
-  assert.deepEqual(result, ["synthetic", "medium", "xhigh"]);
-  console.log("compiled send and archive handlers ok");
+  assert.deepEqual(result, ["synthetic", true, true, true]);
+  console.log("compiled steer, late active run and archive handlers ok");
   await page.evaluate(async () => {
     await import("/assets/usagePagePreferences-CMY9CT-f.js");
     await import("/assets/_chat.usage-d6FyXuyL.js");
@@ -307,7 +355,7 @@ try {
                   {
                     driver: "codex",
                     id: "account1",
-                    plan: "Plus",
+                    plan: "ChatGPT Pro 100 Subscription",
                     usageLimits: {
                       checkedAt: new Date().toISOString(),
                       windows: [
@@ -342,10 +390,15 @@ try {
       ),
     );
   });
-  const week = page.getByRole("region", { name: "ChatGPT 每周额度" });
-  await week.waitFor();
-  assert.match(await week.innerText(), /剩余 72%/);
-  console.log("weekly card", await week.innerText());
+  const title = page.getByText("ChatGPT Pro 100 Subscription", { exact: true });
+  await title.waitFor();
+  assert.equal(await title.count(), 1);
+  assert.equal(await page.getByText("Weekly", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("region", { name: "ChatGPT 每周额度" }).count(), 0);
+  const card = title.locator("../..");
+  assert.match(await card.innerText(), /72%/);
+  assert.match(await card.innerText(), /重置于 \d+月\d+日 \d{2}:\d{2}/);
+  console.log("native weekly card", await card.innerText());
   await page.addInitScript(() => {
     window.simulateUpgrade = () => {
       window.desktopBridge = {

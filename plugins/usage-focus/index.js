@@ -1,43 +1,19 @@
-// Use the same accounts T3 has already filtered and deduplicated. No credentials or extra requests.
-export function weeklyRows(accounts, now) {
-  const rows = [];
-  for (const account of accounts) {
-    if (account.driver !== "codex") continue;
-    const window = account.limits?.windows?.find(w => w.kind === "weekly" &&
-      !w.model && Number.isFinite(w.usedPercent));
-    if (!window) continue;
-    const reset = Date.parse(window.resetsAt);
-    const expired = Number.isFinite(reset) && reset <= now;
-    rows.push({
-      plan: account.plan ?? "",
-      left: expired ? null : Math.round(100 - Math.min(100, Math.max(0, window.usedPercent))),
-      reset: Number.isFinite(reset) && !expired ? reset : null,
-    });
+// Decorate only T3's existing Codex weekly pool. Leave percentages, account
+// weighting, refresh, progress bars, and relative countdowns to T3.
+export function weeklyLabels(pool, now) {
+  const members = pool.members ?? [];
+  if (pool.kind !== "weekly" || !members.length ||
+      !members.every(({ account, window }) => account.driver === "codex" && !window.model)) {
+    return {};
   }
-  return rows;
-}
-
-export function WeeklyAllowance({ react: R, accounts, now }) {
-  const h = R.createElement;
-  const rows = weeklyRows(accounts, now);
-  return h("section", {
-    "aria-label": "ChatGPT 每周额度",
-    className: "space-y-3 rounded-xl border p-4",
-  },
-    h("div", { className: "text-sm font-medium" }, "ChatGPT · Codex 每周额度"),
-    !rows.length && h("p", { className: "text-sm text-muted-foreground" },
-      "未获取每周额度。请检查当前筛选、ChatGPT 登录状态或刷新用量。"),
-    ...rows.map(({ plan, left, reset }, index) => h("div", { key: index, className: "space-y-2" },
-      h("div", { className: "flex flex-wrap items-center justify-between gap-2 text-sm" },
-        h("strong", { className: "tabular-nums" },
-          [rows.length > 1 && "账户 " + (index + 1), plan, left === null ? "等待刷新" : "剩余 " + left + "%"]
-            .filter(Boolean).join(" · ")),
-        reset && h("time", { dateTime: new Date(reset).toISOString(), className: "text-xs text-muted-foreground" },
-          "重置于 " + new Date(reset).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))),
-      left !== null && h("div", {
-        role: "meter", "aria-label": "每周剩余", "aria-valuenow": left, "aria-valuemin": 0, "aria-valuemax": 100,
-        className: "h-2 overflow-hidden rounded-full bg-muted",
-      }, h("div", { className: "h-full rounded-full bg-primary", style: { width: left + "%" } }))
-    ))
-  );
+  const plans = new Set(members.map(({ account }) => account.plan?.trim() || "ChatGPT 每周额度"));
+  const resets = members.map(({ window }) => Date.parse(window.resetsAt)).filter(at => at > now);
+  const label = [...plans].join(" / ");
+  if (!resets.length) return { label };
+  const date = new Date(Math.min(...resets));
+  const pad = number => String(number).padStart(2, "0");
+  const time = (date.getMonth() + 1) + "月" + date.getDate() + "日 " +
+    pad(date.getHours()) + ":" + pad(date.getMinutes());
+  const shared = resets.length === members.length && new Set(resets).size === 1;
+  return { label, description: (shared ? "重置于 " : "最近一次重置于 ") + time };
 }
