@@ -6,6 +6,7 @@ const { chromium } = await import(
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { checkSlots } from "./slots-smoke.mjs";
 const folder = path.resolve(process.argv[2]);
 const base = "https://t3-plugins.invalid";
 const browser = await chromium.launch({
@@ -21,7 +22,7 @@ try {
   page.setDefaultTimeout(6500);
   let bad = [];
   page.on("pageerror", (err) => {
-    console.log("pageerror", err.message.slice(0, 240));
+    console.log("pageerror", err.stack?.slice(0, 850) ?? err.message);
     bad.push(err.message);
   });
   page.on("console", (msg) => {
@@ -44,6 +45,10 @@ try {
     ) {
       let js = fs.readFileSync(f, "utf8");
       if (f.includes("/main-")) {
+        for (const marker of ["pinned-header", "pinned-divider", "active-placeholder"])
+          assert.ok(js.includes("case`" + marker + "`:if(localFlags.threadSlots)break;"));
+        assert.ok(js.includes("isPinned:!localFlags.threadSlots&&t.pinnedAt!=null"));
+        assert.ok(js.includes("pinning:!localFlags.threadSlots&&f"));
         // Exercise the exact compiled single-thread action against stubbed host functions.
         const action = js.slice(
           js.indexOf(
@@ -58,7 +63,8 @@ try {
           ';ga({threadId:"synthetic"})};';
       }
       if (f.includes("/main-"))
-        js += "\nwindow.lib={R:Z,DOM:E6,I18n:fu,Registry:rl};";
+        js += "\nwindow.lib={R:Z,DOM:E6,I18n:fu,Registry:rl};" +
+          "\nwindow.slotProbe={slots:localSlots,Row:F_e,layout:gi({}),distance:VX};";
       if (f.includes("/usagePagePreferences-"))
         js += "\nwindow.limitsProbe={pool:$t,collect:s};";
       if (f.includes("/ChatMarkdown-")) {
@@ -70,6 +76,7 @@ try {
         js += "\nwindow.linkProbe={parse:V1,makeChip:x4};";
       }
       if (f.includes("/ChatView-")) {
+        assert.ok(js.includes('"thread.pin":localFlags.threadSlots?()=>false:Yt'));
         assert.doesNotMatch(js, /LocalAutoPicker|localAuto|localRoute|localSelect\(|data-t3-auto|auto-reasoning/);
         assert.ok(js.includes("modelSelection:Lt,titleSeed:Gn,"));
         assert.ok(js.includes("t.saveEdit({modelSelection:Lt,prompt:Ht,"));
@@ -99,6 +106,7 @@ try {
   await page.goto(base);
   await page.waitForFunction(() => !!window.lib);
   console.log("boot ok");
+  await checkSlots(page);
   assert.deepEqual(
     await page.evaluate(async () => {
       await import("/assets/ChatView-C7QGXF8Z.js");
@@ -208,6 +216,11 @@ try {
     () => localStorage.getItem("t3-plugins:v1:enable:mic") === "0",
   );
   console.log("native preference switch ok");
+  const slotsToggle = page.getByRole("switch", { name: "会话插槽" });
+  assert.ok(await slotsToggle.isChecked());
+  await slotsToggle.click({ force: true });
+  await page.waitForFunction(() =>
+    localStorage.getItem("t3-plugins:v1:enable:threadSlots") === "0");
 
   const codeToggle = page.getByRole("switch", { name: "用 VS Code 打开代码链接" });
   assert.ok(await codeToggle.isChecked());
@@ -381,6 +394,13 @@ try {
   console.log("native weekly card", await card.innerText());
   await page.reload();
   await page.waitForFunction(() => !!window.lib);
+  await checkSlots(page, true);
+  assert.deepEqual(await page.evaluate(async () => {
+    const { arrange } = await import("/plugins/thread-slots/layout.js");
+    const raw = localStorage.getItem("t3-plugins:v1:slots:fixture");
+    const saved = arrange(["local:new", "local:beta", "local:alpha"], raw);
+    return [saved.rows[0], saved.rows[4], saved.rows[5], saved.rows.indexOf("local:alpha") > 5];
+  }), [null, "local:beta", "local:new", true]);
   await renderLinks();
   await links.first().click({ force: true });
   assert.deepEqual(await page.evaluate(() => window.linkCalls.map(([kind]) => kind)), ["panel"]);

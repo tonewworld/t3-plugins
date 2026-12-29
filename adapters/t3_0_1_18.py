@@ -51,13 +51,49 @@ import * as localQuiet from "../plugins/quiet-details/index.js";
                 '||r.toggleThreadPanel(e,t)}}function hw')
     text = once(text, 'r.setThreadPanelOpen(n,`inline`,!0)',
                 'localQuiet.setInline(n,true,r1)||r.setThreadPanelOpen(n,`inline`,!0)')
-    return imports + text
+    # Only disable the thread action, not the shared shortcut in other pickers.
+    text = once(text, '"thread.pin":Yt,', '"thread.pin":localFlags.threadSlots?()=>false:Yt,')
+    return FLAGS + imports + text
 
 
 FLAGS = 'import {flags as localFlags} from "../plugins/options.js";\n'
 
 
 def sidebar(text):
+    # Sidebar.useSidebarOutlines + sidebar items. Only change the local view
+    # and navigation order. Keep the original arrays for T3's server actions.
+    text = 'import * as localSlots from "../plugins/thread-slots/index.js";\n' + text
+    text = once(text, 'orderedThreadKeys:Zr}=kfe(', 'orderedThreadKeys:localOrder}=kfe(')
+    text = once(text, 'loadedThreads:tn}),Qr=As(tn),',
+                'loadedThreads:tn}),localList=localSlots.useSlots(Z,localOrder,Mr,qr,mn,br!==null),'
+                'Zr=localList.order(localOrder),Qr=As(tn),')
+    text = once(text, 'for(let e of Co)if(e.kind===`group`)',
+                'for(let e of localList.project(Co))if(e.kind==="empty-slot")'
+                'a.push(localSlots.empty(Z,e));else if(e.kind===`group`)')
+    # Pass the existing SidebarPointerSensor options and context drag ref
+    # through SortableThreadRow to the card. Preserve its native li and ref.
+    text = once(text, 'F_e,{sortableId:i,contextDrag:Pa,',
+                'F_e,{localSlot:localList.byKey.get(i),localSensor:Qa,localDragRef:At,'
+                'sortableId:i,contextDrag:Pa,')
+    text = once(text, ':Zr=t[358],Zr}),Sde=', ':Zr=t[358],localSlots.card(Z,Zr,e,sJ)}),Sde=')
+
+    # No Pinned/Active drag boundaries or server-side reordering in slot mode.
+    # Retain T3's separate project pinning and context drag to the composer.
+    text = once(text, 'Pa=br!==null||Et?.contextDrag', 'Pa=localFlags.threadSlots||br!==null||Et?.contextDrag')
+    text = once(text, 'Zo=e=>{if(br!==null)return;let t=e.collisions',
+                'Zo=e=>{if(localFlags.threadSlots||br!==null)return;let t=e.collisions')
+    for marker in ('pinned-header', 'pinned-divider', 'active-placeholder'):
+        old = 'case`' + marker + '`:a.push('
+        text = once(text, old, 'case`' + marker + '`:if(localFlags.threadSlots)break;a.push(')
+    text = once(text, 'isPinned:t.pinnedAt!=null,dropVerb:',
+                'isPinned:!localFlags.threadSlots&&t.pinnedAt!=null,dropVerb:')
+    for config in ('f', 'N'):
+        old = 'pinning:' + config + ',titleRegeneration:' + config
+        text = once(text, old, 'pinning:!localFlags.threadSlots&&' + config + ',titleRegeneration:' + config)
+    text = once(text, '_=U1({pinnedCount:g.length},i)', '_=localFlags.threadSlots?null:U1({pinnedCount:g.length},i)')
+    text = once(text, 'Je=se(c)?(0,Q.jsxs)(_p,{disabled:!e.canPin,',
+                'Je=!localFlags.threadSlots&&se(c)?(0,Q.jsxs)(_p,{disabled:!e.canPin,')
+
     # SidebarChrome. Keep Settings, Undo, pressure warnings, and the update pill.
     text = once(text, 'u&&!f.includes(`pullRequests`)?', '!localFlags.usage&&u&&!f.includes(`pullRequests`)?')
     text = once(text, 'd&&!f.includes(`issues`)?', '!localFlags.usage&&d&&!f.includes(`issues`)?')

@@ -1,0 +1,15 @@
+/* Thread Slots. Keep the native surface dimensions and focus ring. */
+:root:not([data-t3-slots="off"]) [data-thread-item] {
+  padding-block: 3px !important;
+}
+:root:not([data-t3-slots="off"]) [data-thread-item] > [role="button"] {
+  outline: 1px solid color-mix(in srgb, var(--sidebar-foreground, currentColor) 24%, transparent) !important;
+  outline-offset: -1px !important;
+  border-radius: 8px;
+}
+:root:not([data-t3-slots="off"]) [data-thread-item] > [role="button"]:hover {
+  outline-color: color-mix(in srgb, var(--sidebar-foreground, currentColor) 42%, transparent) !important;
+}
+:root:not([data-t3-slots="off"]) [data-thread-item] > [role="button"]:is([aria-current]:not([aria-current="false"]), :focus-visible) {
+  outline-color: color-mix(in srgb, var(--primary, Highlight) 78%, transparent) !important;
+}
