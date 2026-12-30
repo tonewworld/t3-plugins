@@ -1,12 +1,12 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "plugins": {
     "quiet-details": "0.1.0",
     "compact-chat": "0.1.0",
     "usage-focus": "0.2.0",
     "archive-on-done": "0.1.0",
     "vscode-links": "0.1.0",
-    "thread-slots": "0.1.0"
+    "thread-slots": "0.1.1"
   },
   "t3": {
     "version": "0.1.18",

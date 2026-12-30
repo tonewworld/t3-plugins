@@ -398,9 +398,9 @@ try {
   assert.deepEqual(await page.evaluate(async () => {
     const { arrange } = await import("/plugins/thread-slots/layout.js");
     const raw = localStorage.getItem("t3-plugins:v1:slots:fixture");
-    const saved = arrange(["local:new", "local:beta", "local:alpha"], raw);
-    return [saved.rows[0], saved.rows[4], saved.rows[5], saved.rows.indexOf("local:alpha") > 5];
-  }), [null, "local:beta", "local:new", true]);
+    const saved = arrange(["local:new", "local:beta", "local:alpha", "local:second"], raw);
+    return [saved.rows.slice(0, 5), saved.rows.indexOf("local:alpha") > 5];
+  }), [["local:second", "local:new", null, null, "local:beta"], true]);
   await renderLinks();
   await links.first().click({ force: true });
   assert.deepEqual(await page.evaluate(() => window.linkCalls.map(([kind]) => kind)), ["panel"]);

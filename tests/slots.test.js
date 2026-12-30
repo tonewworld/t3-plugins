@@ -13,8 +13,27 @@ test("initial placement persists and moving to an empty slot leaves all other po
   assert.deepEqual(again.rows.slice(0, 6), [abc[0], null, abc[2], null, null, abc[1]]);
   assert.equal(again.snapshot, moved);
   const added = arrange(["local:new", abc[1], abc[0]], moved);
-  assert.deepEqual(added.rows.slice(0, 7), [abc[0], null, null, null, null, abc[1], "local:new"]);
+  assert.deepEqual(added.rows.slice(0, 7), [abc[0], "local:new", null, null, null, abc[1], null]);
   assert.equal(arrange(abc, added.snapshot).rows[2], abc[2]);
+});
+
+test("new threads fill gaps from the top before appending, without shifting saved cards", () => {
+  const raw = JSON.stringify([[3, "d"], [1, "b"]]);
+  const keys = ["new1", "new2", "new3", "b", "d"];
+  const added = arrange(keys, raw);
+  assert.deepEqual(added.rows.slice(0, 5), ["new1", "b", "new2", "d", "new3"]);
+  assert.equal(added.used, 5);
+  assert.deepEqual(arrange([...keys].reverse(), added.snapshot), added);
+});
+
+test("removing a thread leaves its slot empty until a new thread arrives", () => {
+  const initial = arrange(abc, null);
+  const removed = arrange(abc.slice(1), initial.snapshot);
+  assert.deepEqual(removed.rows.slice(0, 3), [null, abc[1], abc[2]]);
+  const added = arrange([...abc.slice(1), "new"], removed.snapshot);
+  assert.deepEqual(added.rows.slice(0, 3), ["new", abc[1], abc[2]]);
+  assert.deepEqual(arrange([...abc, "new"], added.snapshot).rows.slice(0, 4),
+    ["new", abc[1], abc[2], abc[0]]);
 });
 
 test("exchange is atomic, stale moves are ignored and a partial load keeps the map", () => {
@@ -30,7 +49,7 @@ test("exchange is atomic, stale moves are ignored and a partial load keeps the m
 });
 
 test("navigation skips gaps, groups and parked sections remain intact, spare capacity grows", () => {
-  const raw = JSON.stringify([[31, abc[0]], [1, abc[1]]]);
+  const raw = JSON.stringify([[31, abc[0]], [1, abc[1]], [32, abc[2]]]);
   const board = plan(abc, raw, "test");
   const cards = abc.map(key => ({ kind: "thread", key, section: "active" }));
   const group = [{ kind: "group", key: "group" }, { kind: "thread", key: "member" }];

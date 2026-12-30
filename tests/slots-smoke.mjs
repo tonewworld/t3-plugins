@@ -96,10 +96,14 @@ export async function checkSlots(page, disabled = false) {
   await page.mouse.up();
   await position("alpha", 2);
   assert.equal(await page.locator("[data-t3-placing], [data-t3-ghost]").count(), 0);
-  await page.evaluate(() => window.showBoard(["new", "beta", "alpha"]));
+  await page.evaluate(() => window.showBoard(["new", "beta", "alpha", "gamma"]));
+  await position("new", 1);
+  await position("gamma", 0);
+  await page.evaluate(() => window.showBoard(["second", "new", "beta", "alpha"]));
+  await position("second", 0);
+  await position("new", 1);
   await position("beta", 4);
   await position("alpha", 2);
-  await position("new", 5);
   assert.equal(await page.evaluate(() => window.opened), undefined);
   await drag(2, 4);
   await page.mouse.move(156, 588);

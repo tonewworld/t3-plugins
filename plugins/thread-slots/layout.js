@@ -29,11 +29,14 @@ export function arrange(keys, raw) {
   for (const [index, key] of saved) {
     if (remaining.delete(key)) rows[index] = key;
   }
-  // New threads go after the last visible card. Keep unseen mappings until
-  // their position is reused so a partial initial load cannot erase the board.
+  // Fill visible gaps from the top. Keep unseen mappings until their slot
+  // is actually reused, and scan the board only once for a batch of arrivals.
+  let next = 0;
   for (const key of remaining) {
-    saved.set(rows.length, key);
-    rows.push(key);
+    while (rows[next] !== undefined) next++;
+    rows[next] = key;
+    saved.set(next, key);
+    next++;
   }
   const length = Math.max(BASE_SLOTS, rows.length + 12);
   return {
