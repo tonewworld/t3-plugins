@@ -233,7 +233,7 @@ def restore(tool):
             tool.configure(None)
             print('Bundled frontend selected for next launch.')
         else:
-            print('No T3 Plugins installation to restore.')
+            print('No v3cork installation to restore.')
         return
     current=tool.preference()
     previous=record.get('previous')

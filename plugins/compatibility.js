@@ -15,7 +15,7 @@ export async function allowBoot(bridge, target, timeout = 6000) {
 
   const notice = document.createElement("p");
   notice.style.cssText = "position:fixed;inset:0;z-index:2147483647;padding:3em;background:Canvas;color:CanvasText";
-  notice.textContent = "T3 插件暂不兼容，正在恢复官方前端。如未自动恢复，请选 View → Restore Bundled Frontend。";
+  notice.textContent = "v3cork 与当前 T3 Code 暂不兼容，正在恢复官方前端。如未自动恢复，请选 View → Restore Bundled Frontend。";
   document.body.append(notice);
   try {
     await bridge.restoreBundledFrontend();

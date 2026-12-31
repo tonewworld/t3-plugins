@@ -1,7 +1,7 @@
 {
-  "version": "0.10.0",
+  "version": "0.10.1",
   "plugins": {
-    "workspace": "0.4.0",
+    "workspace": "0.4.1",
     "lua-pinpoint": "0.6.2",
     "git-history": "0.4.0",
     "quiet-details": "0.1.0",

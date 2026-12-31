@@ -22,7 +22,7 @@ def snapshot(tool, folder):
     if (not folder.is_absolute() or folder.parent != tool.INSTALLS.resolve() or
             folder.is_symlink() or not folder.is_dir() or folder.stat().st_uid != os.getuid() or
             folder.stat().st_mode & 0o077):
-        raise ValueError('Expected a private T3 Plugins installation directory')
+        raise ValueError('Expected a private v3cork installation directory')
     meta = folder/'t3-plugins.json'
     connection = folder/'plugins/workspace/connection.js'
     if meta.is_symlink() or not meta.is_file() or not (folder/'index.html').is_file():

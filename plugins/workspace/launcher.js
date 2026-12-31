@@ -78,11 +78,10 @@ function PanelButton({react:R,panels,thread,cwd}) {
     return ()=>{headers.delete(head)}
   },[key,panels])
   const h=R.createElement
-  return h('button',{ref,type:'button',title:'打开验收工作区','aria-label':'打开验收工作区',
+  return h('button',{ref,type:'button',title:'打开 v3cork 验收工作区','aria-label':'打开 v3cork 验收工作区',
     className:'pointer-events-auto inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
     style:{WebkitAppRegion:'no-drag',width:28,height:28,cursor:'pointer'},onClick:open},
-    h('svg',{width:17,height:17,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.75,
-      strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:'M7 7l-5 5 5 5m10-10 5 5-5 5M14 3l-4 18'})))
+    h('img',{src:new URL('../v3cork.png',import.meta.url).href,width:22,height:22,alt:'',draggable:false}))
 }
 
 export function launcher(react,panels,thread,cwd) {

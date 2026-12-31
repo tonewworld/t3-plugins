@@ -243,8 +243,12 @@ async function exercise() {
     await page.locator('.mt-nav').waitFor()
   }
   await page.getByText('Native diff',{exact:true}).waitFor()
-  const launch=page.getByRole('button',{name:'打开验收工作区'})
+  const launch=page.getByRole('button',{name:'打开 v3cork 验收工作区'})
   assert.equal(await launch.count(),1)
+  assert.equal(await launch.locator('img').evaluate(async icon=>{
+    await icon.decode()
+    return icon.naturalWidth
+  }),64)
   assert.equal(await launch.evaluate(n=>n.closest('[data-workspace-titlebar-controls]')?.firstElementChild===n),true)
   await page.keyboard.press('Meta+Shift+f')
   await assertPanel()

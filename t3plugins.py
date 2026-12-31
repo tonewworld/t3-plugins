@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a verified local T3 frontend, or deploy it with its socket-activated workspace service."""
+"""Build the v3cork frontend for T3 Code, or deploy it with its socket-activated workspace service."""
 import argparse
 import hashlib
 import json
