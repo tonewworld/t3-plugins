@@ -22,9 +22,9 @@ function isCode(name) {
 // preview callback for everything except an eligible local editor launch.
 export async function openCodeOrPreview({
   file, isDirectory, isMedia, isLocal, canUseShell, editors, environmentId,
-  resolveHostPath, canOperate, openInEditor, interrupted, preview,
+  resolveHostPath, canOperate, openInEditor, interrupted, preview, enabled = flags.vscodeLinks,
 }) {
-  if (!flags.vscodeLinks || isDirectory || isMedia || !isLocal || !canUseShell ||
+  if (!enabled || isDirectory || isMedia || !isLocal || !canUseShell ||
       !editors.includes("vscode") || !isCode(file.basename)) return preview();
 
   try {

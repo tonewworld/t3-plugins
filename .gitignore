@@ -5,3 +5,14 @@ node_modules/
 *.log
 
 __pycache__/
+
+# Personal settings, credentials and local deployment state
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+credentials.json
+desktop-settings*.bak
+.t3/

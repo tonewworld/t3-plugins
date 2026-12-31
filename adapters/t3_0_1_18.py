@@ -4,9 +4,11 @@ Each edit is tied to a file hash and a unique literal in that file. Variable nam
 below are private to this release. See the corresponding sources in apps/web/src.
 """
 import hashlib
+from . import workspace
 
 INDEX = 'index-DUCFexyl.js'
 HASHES = {
+    **workspace.HASHES,
     'assets/main-Bg2NIYRp.js': 'f9b58045e8065aa07fcba2c268cc4eb01753d83966ea3e7f2826f37d2ebe2993',
     'assets/_chat.usage-d6FyXuyL.js': '412f273c0e1376e2ea838c6a7f8784b5783c84d90d4e3af298ef3bfea8451386',
     'assets/usagePagePreferences-CMY9CT-f.js': '36ff666b03d45070df511a9c345041157d90006404c69d552da52acc4108d392',
@@ -134,6 +136,8 @@ def transform(name, data):
         text = once(text, 'src="/assets/' + INDEX + '"', 'src="/plugins/start.js"')
     elif 'assets/main-' in name:
         text = sidebar(text)
+    elif 'RightPanelTabs-' in name:
+        text = workspace.titlebar(text, once)
     elif '_chat.usage-' in name:
         # Start on Limits. Switching to tokens/cost still uses the native tab state.
         text = FLAGS + once(text, '[t,n]=(0,Q.useState)(Le),i=r(F),',
@@ -145,16 +149,21 @@ def transform(name, data):
             'pool:e,color:s,now:i,label:t?.label,description:t?.description,'
             '...(localFlags.usage?localWeekly(e,i):{})}')
     elif 'ChatView-' in name:
-        text = chat(text)
+        text = workspace.chat(chat(text), once)
+    elif 'FilePreviewPanel-' in name:
+        text = workspace.file_panel(text, once)
+    elif 'ReadOnlySourcePreview-' in name:
+        text = workspace.readonly(text, once)
     elif 'ChatMarkdown-' in name:
         # ChatMarkdown.fileLinkChip: only the normal panel action. Keep T3's
         # workspace lookup (k), local-exec guard (l) and shell command (S).
         text = ('import {openCodeOrPreview as localOpenCode} from "../plugins/vscode-links/index.js";\n'
+                'import {previewAt as myPreviewAt} from "../plugins/workspace/launcher.js";\n'
                 'const localCanOperate=id=>y(id,"orchestration:operate");\n') + once(
             text, 'onOpenInPanel:(e,t)=>b(w,e,t),',
             'onOpenInPanel:(path,dir)=>localOpenCode({file:w,isDirectory:dir,isMedia:N,'
             'isLocal:n,canUseShell:l,editors:i,environmentId:t,resolveHostPath:k,'
-            'canOperate:localCanOperate,openInEditor:S,interrupted:Pt,preview:()=>b(w,path,dir)}),')
+            'canOperate:localCanOperate,openInEditor:S,interrupted:Pt,preview:()=>myPreviewAt(c,a,w,path,dir,b)}),')
     elif 'PierreEntryIcon-' in name:
         # rightPanelStore.selectThreadPanelOpen, shared by canvas, header and card.
         text = 'import {visibility as localVisibility} from "../plugins/quiet-details/index.js";\n' + once(

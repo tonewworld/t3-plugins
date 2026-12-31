@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "ids": { "type": "array", "items": { "type": "integer" } },
+    "confidence": { "type": "integer", "minimum": 0, "maximum": 100 }
+  },
+  "required": ["ids", "confidence"],
+  "additionalProperties": false
+}

@@ -1,70 +1,99 @@
-# t3-plugins
+<p align="center"><img src="docs/media/mark.svg" alt="" width="72"></p>
+<h1 align="center">T3 Plugins</h1>
+<p align="center">简体中文 · <a href="README.en.md">English</a></p>
+<p align="center">
+  <strong>在 T3 Code 里审阅 AI 的改动，把有疑问的那一行带回对话。</strong><br>
+  左边整理会话，中间继续讨论，右边查源码、看差异、浏览提交。
+</p>
+<p align="center">
+  <a href="#安装">安装</a> · <a href="docs/DEMOS.md">分项演示</a> · <a href="#快捷键">快捷键</a> · <a href="docs/PRIVACY.md">隐私</a> · <a href="CHANGELOG.md">v0.10.0</a>
+</p>
 
-T3 Code 桌面版的个人前端扩展，当前支持 macOS Apple Silicon 的 T3 Code (Beta) 0.1.18。每个 Git 标签对应一套可重建的插件和适配器，独立插件版本记录在 `versions.json`。
+[![完整的 T3 Code 窗口。将当前会话拖到首格，搜索 Lua 调用，打开提交图和左右差异，再把一行代码引用到原会话。](docs/media/overview.gif)](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/overview.mp4)
 
-## 使用
+<p align="center">
+  <a href="https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/overview.mp4"><strong>观看或下载 25 秒总览</strong></a> · 中英字幕 · 无声 · 虚构项目
+</p>
 
-- **Quiet Details** 在 Settings → Appearance → 会话详情中选择「默认收起」「完全隐藏」「跟随官方」。默认收起时可用 ⌘⇧B，分别记住各会话是否展开。完全隐藏会同时去掉详情卡片、入口和快捷键。
+## 从对话到代码
 
-推理强度和速度由 T3 原生模型菜单控制，插件不会修改发送参数。
+“目标从 8 圈改成 12 圈，第 13 圈还会播放徽章动画吗？” 在右侧搜索 `renderProgress`，从调用跳到定义，再看上次提交。选中 `laps >= TARGET`，点引用，文件名和行号就会出现在原会话的草稿中。由你决定什么时候发送。
 
-### 聊天和界面
-
-以下开关初始都开启。可在 Settings → Appearance 中单独关闭，保存草稿后点击「重新加载」应用更改。若其他窗口也在使用，请分别重新加载。
-
-| 插件 | 开关 | 开启后的行为 |
+| 在 T3 Code 里做什么 | 直接在 GitHub 看 | 高清视频 |
 | --- | --- | --- |
-| Compact Chat | 隐藏语音输入 | 聊天输入框不显示麦克风，关闭听写快捷键。 |
-| Compact Chat | 简短输入提示 | 将默认提示替换为「说些什么」，保留 GPT 建议、Tab 补全、审批和问题提示。 |
-| Compact Chat | 精简会话工具栏 | 隐藏会话详情和底部终端两个按钮，保留原快捷键和右侧面板入口。若希望恢复详情按钮，还需将 Quiet Details 设为默认收起或跟随官方。 |
-| Usage Focus | 精简用量入口 | 隐藏 PR、Issues、年度回顾，保留用量、设置、更新提示和撤销。原生周额度卡显示订阅名和重置时间。 |
-| Archive on Done | 搞定即归档 | 从主窗口侧边栏对单个会话点「搞定」时调用 T3 归档，隐藏已搞定分组。 |
-| VS Code Links | 用 VS Code 打开代码链接 | 单击对话里的本机代码链接，用 VS Code 打开文件并定位到指定行、列。 |
-| Thread Slots | 会话插槽 | 左侧会话有常驻实线边框，拖动时显示虚线空槽。松手固定，拖到另一条会话上交换位置。 |
+| 挪动会话、交换位置、新会话补空位、搞定即归档，调整用量和外观 | [会话侧栏与偏好](docs/DEMOS.md#personalize) | [31 秒 MP4](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/personalize.mp4) |
+| 按文件名打开、跨文件搜内容、预览命中行、划选引用和一键注释 | [搜索与编辑](docs/DEMOS.md#search-and-edit) | [30 秒 MP4](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/search-and-edit.mp4) |
+| 跳到定义、反查调用、浏览缓存文档、按需注入项目约定 | [Lua Pinpoint](docs/DEMOS.md#lua-pinpoint) | [31 秒 MP4](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/lua-pinpoint.mp4) |
+| 看本地改动、浏览提交图、选择合并父版本、固定左右差异 | [差异与历史](docs/DEMOS.md#review-changes) | [28 秒 MP4](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/review-changes.mp4) |
+| 核对同步方向、创建和切换分支，使用 Cherry-pick、Revert、Drop、Reset | [Git 操作](docs/DEMOS.md#git-actions) | [60 秒 MP4](https://github.com/tonewworld/t3-plugins/raw/refs/heads/main/docs/media/git-actions.mp4) |
 
-**会话插槽** 首次按当前列表顺序摆放。普通列表提供至少 32 格，靠近末尾时自动扩展。拖走或归档会话后，其他会话保持原位。新会话从上往下填入第一个空槽，没有空隙时才追加到末尾。空槽平时留白，末尾备用格仅在拖拽时展开。拖到侧栏上下边缘可滚动，Esc 取消，聚焦会话后可用 ⌥↑ 和 ⌥↓ 移动。
+## 安装
 
-位置按项目与环境筛选保存在本机，只记录插槽序号和带环境标识的会话 ID。搜索、项目文件夹视图、原生分组、草稿和各个独立分区保留自己的布局。启用后隐藏「活跃」「置顶」拖放分隔线，关闭会话置顶菜单、图标、快捷键和服务端拖动排序。已有置顶记录与项目置顶保持原样。关闭开关并重新加载即可恢复 T3 的会话排序和置顶功能。
-
-「会话插槽」主题单独提供边框和间距。恢复官方前端后，如需去掉边框，请同时把主题切回 T3 Code。
-
-**代码链接** 支持 T3 识别出的文件标签和带文字的文件链接，包括 Lua、C#、TypeScript、着色器和常见配置文件，具体类型见 [文件名规则](plugins/vscode-links/index.js)。沿用 T3 的工作区查找，行范围定位到起始行。目录、文档、媒体、网页和远程环境保持原有行为。T3 未检测到 VS Code、无权启动编辑器或打开失败时，仍可在 T3 中预览。⌘ 点击和右键菜单继续使用 T3 原有操作，不更改全局编辑器偏好。
-
-**订阅额度** 用量页优先显示限额，仍可切换到 Token 或费用。插件只替换原生 Codex 周额度卡的标题和说明，沿用 T3 的筛选、进度条、百分比、倒计时和刷新。重置时间按本机时区显示，多账户重置时间不同时显示最近一次。T3 未提供周额度时不额外显示卡片，插件不会读取令牌或请求其他服务。
-
-**归档行为** 主窗口中走同一单会话操作的菜单和快捷键也会归档。沿用 T3 的归档确认偏好、运行中保护和撤销，之后可以从设置里的已归档会话恢复。已有的已搞定记录保持原状。多选、分组、拖放、自动搞定和没有挂载侧边栏的独立窗口沿用官方流程。关闭此开关即可重新看到原分组。
-
-## 安装和恢复
-
-需要 Python 3.9+。安装前请确认信任该版本的前端源码，自定义前端拥有桌面客户端的权限。建议先保存草稿并退出 T3，以免运行中的客户端重新保存设置。
+**当前适配 macOS Apple Silicon 上的 T3 Code (Beta) 0.1.18。** 这是第三方自定义前端，使用桌面客户端的权限。脚本校验并复制本机已安装的前端，保留官方应用和更新器。安装前请确认信任本项目，并保存草稿与编辑。
 
 ```sh
-python3 t3plugins.py install
-python3 t3plugins.py status
+git clone https://github.com/tonewworld/t3-plugins.git
+cd t3-plugins
+python3 -B t3plugins.py status
 ```
 
-重新打开 T3 生效。也可以仅运行 `python3 t3plugins.py build`，从桌面菜单 View → Use Custom Frontend… 选择输出目录，确认 Trust and Use。运行中的应用可同样切换到 install 输出的目录。status 检查磁盘上的选择和文件完整性。
+**只用会话插件** 需要 Python 3.9+。首次运行 `python3 -B t3plugins.py install` 即可。会话插槽、精简输入框、会话详情、归档和用量卡都能单独使用。
 
-- 随时从桌面菜单 View → Restore Bundled Frontend 恢复官方界面。退出 T3 后也可以用 `python3 t3plugins.py restore`，只清除此工具安装的前端选择。
-- 安装目录和设置备份保存在用户目录下的 `.t3/t3-plugins/`，版本与内容指纹分目录。脚本仅修改桌面设置的 customFrontend，保留更新通道和其他设置。发现其他自定义前端会拒绝覆盖。
-- 回滚时在干净工作区切换到对应 Git 标签，确认桌面版本匹配后再运行 install。也可直接从菜单选择已安装且兼容的旧构建目录。
-
-## 官方更新与适配
-
-官方应用、签名、后端、更新器均不改动。安装器只读复制已安装应用的 Web 静态文件，校验 ASAR 文件完整性和关键资源 SHA-256。对副本执行版本专属的精确替换，每个锚点必须唯一。无需重新编译 T3，无需后台进程。仅插件源代码和适配器进入 Git。
-
-启动时先读取桌面端的 currentVersion。发现可用更新时仍正常使用。实际版本改变、读取超时或失败时，停止加载旧前端并请求桌面端恢复内置界面。若新版改变了桥接接口，请使用上面的桌面恢复菜单。官方升级后插件可能暂停，需等待匹配该版本的新适配器。
-
-维护新版本时对照 [T3 源代码](https://github.com/pingdotgg/t3code/tree/v0.1.18) 和对应桌面发布包，检查组件、发送流程、设置与桌面桥接行为。新增适配器并更新版本锁、入口和指纹，验证启动、普通发送、手动选档、恢复和跨版本回退。请勿仅放宽版本检查。适配代码涉及的 T3 片段遵循 [上游 MIT 许可](adapters/T3-LICENSE)。
-
-## 验证
+**同时启用右侧工作区** 还需要 Node.js 22+、Git 和 ripgrep（`rg`）。在本机 T3 Code 会话里请助手调用 `t3_environment_read`，取返回的 `environmentId`。将下面两项换成本机环境 ID 和 T3 项目的实际根目录。
 
 ```sh
-python3 -m unittest discover -s tests
-node --test tests/*.test.js
-python3 t3plugins.py build
+T3_ENVIRONMENT_ID='your-local-environment-id'
+PROJECT_ROOT="$HOME/Projects/Orbit"
+python3 -B t3plugins.py install --environment-id "$T3_ENVIRONMENT_ID" \
+  --workspace "$PROJECT_ROOT"
+python3 -B t3plugins.py check
 ```
 
-测试使用合成会话和临时设置目录。只有 JavaScript 测试需要 Node.js 22+。
+- T3 已打开时，在 **查看 → 使用自定义前端** 选择安装命令输出的目录并确认。否则下次启动时生效。进入已登记项目，点击会话右上角的 `</>` 打开工作区。
+- 多个项目可以重复传 `--workspace`。未登记的项目沿用 T3 原生文件面板。已有登记后，无参数 `install` 会沿用原来的项目和模型设置。
+- 在 **设置 → 外观** 单独调整各插件。开关保存到本机，按提示重新加载窗口。可选的 VS Code 链接默认关闭，之前明确保存的选择会保留。
+- `python3 -B t3plugins.py restore` 恢复安装前的前端选择，卸载工作区监听器。紧急恢复可用「View → Restore Bundled Frontend」。详见 [安装、升级与恢复](docs/SETUP.md)。
 
-可选的离线界面验证使用 Playwright 和 Chromium。安装了 Playwright 的开发环境可运行 `node tests/frontend-smoke.mjs <构建目录>`。也可通过 PLAYWRIGHT_MODULE 和 CHROME 指向已有的模块入口和浏览器可执行文件。测试会拦截网络请求，在单独的浏览器中注入测试数据，验证真实组件、代码链接的编辑器调用参数、原生发送参数、归档和升级回退。测试不会启动编辑器。新版适配时还需要更新测试中的模块名和组件引用。
+## 快捷键
+
+| 快捷键 | 使用位置和效果 |
+| --- | --- |
+| <kbd>⌥ ↑</kbd> / <kbd>⌥ ↓</kbd> | 聚焦会话卡片时，在插槽间上下移动。拖动中按 Esc 取消 |
+| <kbd>⌘ P</kbd> | 平铺查找文件，优先源码和常用文件。↑ ↓ 选择，Enter 打开 |
+| <kbd>⌘ ⇧ F</kbd> | 全局搜索。单击或方向键预览，双击或 Enter 打开 |
+| <kbd>⌘ F</kbd> | 在当前文件或左右差异中查找 |
+| <kbd>⌘ Enter</kbd> / <kbd>⌘ 单击</kbd> | Lua 源码中从使用处查定义，从声明处查引用。↑ ↓ 预览，Enter 进入 |
+| <kbd>⌘ /</kbd> | 切换行注释。文件默认只读，首次编辑前需要确认 |
+| <kbd>⇧ F10</kbd> | 在提交列表打开节点菜单，也可以右键点击提交 |
+| <kbd>⌘ ⇧ B</kbd> | 展开或收起会话详情。选择完全隐藏后禁用 |
+| <kbd>Esc</kbd> | 收起搜索、引用列表或尚未执行的弹窗 |
+
+## Lua Pinpoint
+
+局部变量和明确的定义优先在本机解析。遇到需要判断的候选时，所选模型会收到部分源码、候选信息与匹配的项目规则。悬停只读缓存，搜索和 Git 浏览无需模型。历史差异可以划选引用，智能跳转目前限于工作区 Lua 源码。
+
+打开「代码 → Lua Pinpoint 设置」，选择 Magpie、Codex CLI、DeepSeek 或 OpenAI 兼容接口。给项目写一条小规则，就能说明框架里的特殊约定。
+
+```json
+[
+  {
+    "name": "进度面板",
+    "symbols": ["renderProgress"],
+    "prompt": "Flight.panel 指向 OrbitPanel 实例。"
+  }
+]
+```
+
+先点源码中的目标符号，再选「预览当前符号」。预览只在本机运行，每次查询最多附带两条命中的规则。详见 [模型、密钥与缓存](docs/SETUP.md#pinpoint) 和 [数据范围](docs/PRIVACY.md)。
+
+## 审阅与 Git
+
+浏览分支只改变提交列表。单击变更文件预览，双击把差异固定到源码旁。选中任意一侧都能引用到当前草稿，历史引用会携带版本信息。
+
+Pull 只允许快进，Push 要核对本地来源和远端目标。Drop 和 Reset 会改写当前本地分支，执行前要求工作区干净，确认后先创建备份分支。冲突请用外部 Git 工具处理。详见 [操作范围与限制](docs/DESIGN.md)。
+
+## 0.10.0 的性能变化
+
+在同一个临时仓库里，连续发出 3 次没有文件改动的通知，旧版重建了 3 次差异视图，新版重建 0 次。搜索 1,600 个匹配时，结果列表的 DOM 元素从 6,405 个降到 211 个。测试场景、内存口径和复现命令见 [验证记录](docs/VALIDATION.md)。
+
+[工程实现](docs/ENGINEERING.md) · [版本锁](versions.json) · [第三方代码与许可](docs/THIRD_PARTY.md)

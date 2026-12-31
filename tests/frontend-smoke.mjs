@@ -94,6 +94,8 @@ try {
   });
   await page.routeWebSocket(/.*/, (ws) => ws.close());
   await page.addInitScript(() => {
+    if (localStorage.getItem('t3-plugins:v1:enable:vscodeLinks') === null)
+      localStorage.setItem('t3-plugins:v1:enable:vscodeLinks','1');
     localStorage.setItem('t3-plugins:v1:auto:["local:test","codex","test"]', "xhigh|default");
     localStorage.setItem("t3-plugins:v1:keep", "1");
     window.desktopBridge = {

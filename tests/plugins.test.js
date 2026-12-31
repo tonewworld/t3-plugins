@@ -20,7 +20,7 @@ async function clickLink(change) {
   const options = {
     file: { basename: "Module.lua", line: 8, column: 2 },
     environmentId: "local", isLocal: true, canUseShell: true,
-    editors: ["cursor", "vscode"],
+    enabled: true, editors: ["cursor", "vscode"],
     canOperate: id => id === "local",
     resolveHostPath: async () => ({ absolutePath: "/project/Module.lua" }),
     openInEditor: async () => ({ _tag: "Success" }),
@@ -35,6 +35,10 @@ async function clickLink(change) {
   });
   return calls;
 }
+
+test("internal links stay in T3 by default", async () => {
+  assert.deepEqual(await clickLink({ enabled: undefined }), ["preview"]);
+});
 
 test("local source, script and config links open in VS Code without a preferred-editor change", async () => {
   for (const basename of ["Module.lua", "Main.CS", "test.lua.txt", "my.test.ts", "icon.shader",

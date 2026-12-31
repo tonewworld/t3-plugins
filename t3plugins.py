@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local, read-only T3 asset extraction. Requires Python 3.9+ and no packages."""
+"""Build a verified local T3 frontend, or deploy it with its socket-activated workspace service."""
 import argparse
 import hashlib
 import json
@@ -8,10 +8,11 @@ import platform
 import plistlib
 import shutil
 import struct
+import subprocess
 import tempfile
 from pathlib import Path
 
-from adapters import t3_0_1_18 as adapter
+from adapters import t3_0_1_18 as adapter, workspace
 
 ROOT = Path(__file__).resolve().parent
 VERSIONS = json.loads((ROOT / 'versions.json').read_text())
@@ -71,10 +72,14 @@ def extract(app, stage):
     if matched != set(adapter.HASHES):
         raise ValueError('Missing desktop assets. No changes installed.')
     shutil.copytree(ROOT / 'plugins', stage / 'plugins')
+    work = stage / 'plugins' / 'workspace'
+    (work / 'lua-local.js').write_text(workspace.local_parser(ROOT))
+    shutil.copyfile(ROOT / 'service' / 'symbols.js', work / 'symbols.js')
     shutil.copyfile(ROOT / 'adapters/T3-LICENSE', stage / 'T3-LICENSE')
     (stage / 'plugins/start.js').write_text(
         'import {allowBoot} from "./compatibility.js";\n'
         f'if (await allowBoot(window.desktopBridge, "{VERSION}")) {{\n'
+        '  await import("./workspace/launcher.js");\n'
         f'  await import("../assets/{adapter.INDEX}");\n'
         '}\n')
     if app_version(app) != VERSION:
@@ -92,12 +97,17 @@ def fingerprint(folder):
     return h.hexdigest()
 
 
-def build(app, parent):
+def build(app, parent, connection=None):
     parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         stage = Path(tmp) / 'frontend'
         stage.mkdir()
         extract(app, stage)
+        if connection:
+            private = stage/'plugins/workspace/connection.js'
+            private.write_text('export default Object.freeze(' + json.dumps(connection, separators=(',',':')) + ')\n')
+            private.chmod(0o600)
+            stage.chmod(0o700)
         sha = fingerprint(stage)
         (stage / 't3-plugins.json').write_text(json.dumps({**VERSIONS, 'sha256': sha}, indent=2) + '\n')
         dest = parent / f"v{VERSIONS['version']}-t3-{VERSION}-{sha[:12]}"
@@ -154,14 +164,33 @@ def configure(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('build', 'install', 'status', 'restore'))
+    from adapters import deployment
+    import sys
+    tool = sys.modules[__name__]
+    parser.add_argument('command', choices=('build', 'install', 'refresh', 'status', 'check', 'restore', 'key'))
+    parser.add_argument('--loaded-frontend', type=Path, help='installed custom frontend currently loaded by T3')
+    parser.add_argument('--workspace', type=Path, action='append', default=[], help='approved local T3 project root')
+    parser.add_argument('--repo', type=Path, action='append', default=[], help='additional worktree below an approved root')
+    parser.add_argument('--project-file', type=Path, action='append', default=[], help='Lua settings in a .code-workspace file')
+    parser.add_argument('--environment-id', help='local T3 environment ID')
+    parser.add_argument('--import-vscode', action='store_true', help='read Lua Pinpoint preferences only')
+    parser.add_argument('--node', type=Path)
+    parser.add_argument('--rg', type=Path)
+    parser.add_argument('--magpie-url')
+    parser.add_argument('--external-url')
+    parser.add_argument('--provider', choices=('magpie','compatible','deepseek'))
     parser.add_argument('--app', type=Path, default=APP)
     args = parser.parse_args()
     if args.command == 'restore':
-        configure(None)
-        print('Bundled frontend selected for next launch.')
-        return
-    if args.command == 'status':
+        return deployment.restore(tool)
+    if args.command == 'key':
+        return deployment.set_key(args.provider)
+    if args.command == 'install':
+        return deployment.install(tool,args)
+    if args.command == 'refresh':
+        from adapters import live
+        return live.publish(tool, deployment, args.loaded_frontend, args.app)
+    if args.command in ('status','check'):
         current = preference()
         print('Installed desktop:', app_version(args.app), ' / compatible:', VERSION)
         if owned(current):
@@ -173,17 +202,13 @@ def main():
             print('Verified:', meta['version'], 'for T3', meta['t3']['version'])
         else:
             print('Other custom frontend selected.' if current else 'Bundled frontend selected.')
+        deployment.status(tool, args.command == 'check')
         return
-    install = args.command == 'install'
-    folder = build(args.app, INSTALLS if install else ROOT / 'dist')
-    print(folder)
-    if install:
-        configure(folder)
-        print('Selected for next launch. To switch live use View → Use Custom Frontend…')
+    print(build(args.app, ROOT / 'dist'))
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, KeyError, ValueError, struct.error) as error:
+    except (OSError, KeyError, ValueError, struct.error, subprocess.SubprocessError) as error:
         raise SystemExit(str(error))
